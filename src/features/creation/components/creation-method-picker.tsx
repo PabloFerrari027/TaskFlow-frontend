@@ -51,12 +51,22 @@ export function CreationMethodPicker({
   const templateCount = useTemplateCount(target, workspaceId);
   // Read in the initializer, not an effect: the picker only mounts inside an
   // open dialog, on the client.
-  const [value, setValue] = React.useState<CreationMethod>(() =>
-    pickDefaultMethod(cards, readLastCreationMethod(target))
+  const [storedMethod] = React.useState<CreationMethod | null>(() =>
+    readLastCreationMethod(target)
   );
+  const [chosen, setChosen] = React.useState<CreationMethod | null>(null);
   const idPrefix = React.useId();
 
+  // Flags and quota arrive after mount and may change `cards`, so the
+  // effective value is derived on every render: the user's explicit choice
+  // wins while its card is enabled, otherwise the stored/default method.
+  const isEnabled = (method: CreationMethod | null) =>
+    method !== null && cards.some((card) => card.method === method && !card.disabled);
+  const candidate = isEnabled(chosen) ? chosen : pickDefaultMethod(cards, storedMethod);
+  const value = isEnabled(candidate) ? candidate : null;
+
   function handleContinue() {
+    if (value === null) return;
     writeLastCreationMethod(target, value);
     onContinue(value);
   }
@@ -68,8 +78,8 @@ export function CreationMethodPicker({
 
         <RadioGroup.Root
           aria-label="Como você quer começar?"
-          value={value}
-          onValueChange={(next) => setValue(next as CreationMethod)}
+          value={value ?? ""}
+          onValueChange={(next) => setChosen(next as CreationMethod)}
           className="grid grid-cols-1 gap-3 sm:grid-cols-3"
         >
           {cards.map((card) => {
@@ -128,7 +138,7 @@ export function CreationMethodPicker({
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancelar
         </Button>
-        <Button type="button" onClick={handleContinue}>
+        <Button type="button" onClick={handleContinue} disabled={value === null}>
           Continuar
         </Button>
       </DialogFooter>
