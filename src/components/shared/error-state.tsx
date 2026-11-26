@@ -30,7 +30,7 @@ export function ErrorState({ error, title, onRetry, className }: ErrorStateProps
         {error ? getErrorMessage(error) : "Tente novamente em instantes."}
       </p>
       {onRetry ? (
-        <Button variant="outline" size="sm" className="mt-5" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" className="mt-5" onClick={onRetry}>
           <RotateCw />
           Tentar novamente
         </Button>
