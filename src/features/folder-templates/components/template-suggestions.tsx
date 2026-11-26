@@ -97,7 +97,7 @@ function SuggestionTile({
 
 interface TemplateSuggestionsProps {
   workspaceId: string;
-  // What the user typed as the folder name — steers the suggestions.
+  // The search term typed by the user — steers the suggestions.
   query: string;
   selectedId: string | null;
   onSelect: (template: FolderTemplateSummary) => void;
@@ -143,12 +143,25 @@ export function TemplateSuggestions({
     : [...workspaceTemplates, ...(defaultQuery.data?.data ?? [])];
 
   const isLoading = defaultQuery.isLoading || workspaceQuery.isLoading;
+  // A finished search that found nothing: say so before falling back to the
+  // default list, so it doesn't read as the search result.
+  const noResults =
+    Boolean(debounced) &&
+    !workspaceQuery.isLoading &&
+    searchQuery.isSuccess &&
+    !searchQuery.isPlaceholderData &&
+    !isMatch;
 
   // Nothing to suggest (or it failed): the dialog works fine without this.
   if (!isLoading && templates.length === 0) return null;
 
   return (
     <div className="space-y-3">
+      {noResults ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Nenhum modelo encontrado para “{debounced}”.
+        </p>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-medium">
           <Sparkles className="size-4 text-primary" />
