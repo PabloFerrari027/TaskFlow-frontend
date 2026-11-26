@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { BookOpen, Building2, LayoutTemplate, Plus } from "lucide-react";
+import { BookOpen, Building2, LayoutTemplate, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
@@ -22,6 +22,8 @@ import { CreateFolderDialog } from "@/features/folders/components/create-folder-
 import { useFoldersQuery } from "@/features/folders/hooks/use-folders";
 import { CreateWorkspaceDialog } from "@/features/workspaces/components/create-workspace-dialog";
 import { useCurrentWorkspace } from "@/features/workspaces/context/current-workspace-context";
+import { isImmersionEnabled, type CreationMethod } from "@/features/creation/lib/creation-methods";
+import { useMyFeaturesQuery } from "@/features/feature-flags/hooks/use-my-features";
 import { useAuth } from "@/lib/auth/auth-context";
 
 function greetingFor(date: Date) {
@@ -58,6 +60,8 @@ export default function HomePage() {
   const { name } = useSelfIdentity();
   const [createOpen, setCreateOpen] = React.useState(false);
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = React.useState(false);
+  const [initialMethod, setInitialMethod] = React.useState<CreationMethod | undefined>();
+  const features = useMyFeaturesQuery(null).data;
   const foldersQuery = useFoldersQuery(workspaceId);
   const stats = useHomeStats(workspaceId, userId);
 
@@ -82,12 +86,34 @@ export default function HomePage() {
           title="Vamos começar criando um espaço"
           description="Um espaço reúne suas pastas, itens e as pessoas com quem você divide: da casa, do trabalho ou da equipe."
           action={
-            <Button onClick={() => setCreateWorkspaceOpen(true)}>
-              <Plus /> Criar espaço
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                onClick={() => {
+                  setInitialMethod(undefined);
+                  setCreateWorkspaceOpen(true);
+                }}
+              >
+                <Plus /> Criar espaço
+              </Button>
+              {isImmersionEnabled(features, "workspace") ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setInitialMethod("immersion");
+                    setCreateWorkspaceOpen(true);
+                  }}
+                >
+                  <Sparkles /> Montar com a IA
+                </Button>
+              ) : null}
+            </div>
           }
         />
-        <CreateWorkspaceDialog open={createWorkspaceOpen} onOpenChange={setCreateWorkspaceOpen} />
+        <CreateWorkspaceDialog
+          open={createWorkspaceOpen}
+          onOpenChange={setCreateWorkspaceOpen}
+          initialMethod={initialMethod}
+        />
       </div>
     );
   }
