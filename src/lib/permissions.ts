@@ -84,6 +84,12 @@ export function canInstantiateFolderTemplate(role: WorkspaceRole | null | undefi
   return canManageWorkspace(role);
 }
 
+// Same rule as the folder template (D1): the AI immersion applies its proposal
+// by creating custom fields, which are OWNER/ADMIN only.
+export function canStartFolderImmersion(role: WorkspaceRole | null | undefined) {
+  return canInstantiateFolderTemplate(role);
+}
+
 // Only an OWNER can grant OWNER to someone else — or demote an existing
 // OWNER — even though ADMIN can otherwise manage members freely.
 export function canGrantOwnerRole(currentUserRole: WorkspaceRole | null | undefined) {
