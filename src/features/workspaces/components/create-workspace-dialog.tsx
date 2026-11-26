@@ -1,293 +1,114 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { LayoutTemplate, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CreationMethodPicker } from "@/features/creation/components/creation-method-picker";
+import { useCreationMethods } from "@/features/creation/hooks/use-creation-methods";
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { workspaceNameSchema, type WorkspaceNameFormValues } from "@/features/workspaces/schemas";
-import { useCreateWorkspaceMutation } from "@/features/workspaces/hooks/use-workspaces";
-import { useCurrentWorkspace } from "@/features/workspaces/context/current-workspace-context";
-import { ErrorState } from "@/components/shared/error-state";
-import { InstantiationProgress } from "@/features/folder-templates/components/template-choices-fields";
-import {
-  BlueprintPicker,
-  formatBlueprintCounts,
-} from "@/features/workspace-blueprints/components/blueprint-picker";
-import {
-  BlueprintSetupFields,
-  initialBlueprintSetup,
-  missingBlueprintVariables,
-  toApplyRequest,
-  type BlueprintSetupValue,
-} from "@/features/workspace-blueprints/components/blueprint-setup-fields";
-import {
-  useApplyWorkspaceBlueprintMutation,
-  useBlueprintApplicationRunner,
-  useWorkspaceBlueprintQuery,
-} from "@/features/workspace-blueprints/hooks/use-workspace-blueprints";
-import { getAudienceInfo } from "@/features/workspace-blueprints/lib/audiences";
-import { getErrorMessage } from "@/lib/errors";
-import { queryKeys } from "@/lib/query-keys";
-import type { Workspace } from "@/types/workspace";
-import type { WorkspaceBlueprintSummary } from "@/types/workspace-blueprint";
-import { toast } from "sonner";
+  creationDialogHeader,
+  creationDialogWidth,
+  resolveStartStep,
+  type CreationMethod,
+  type CreationStep,
+} from "@/features/creation/lib/creation-methods";
+import { ImmersionStep } from "@/features/immersions/components/immersion-step";
+import { useFinishWorkspaceCreation } from "@/features/workspaces/components/create-workspace/use-finish-workspace-creation";
+import { WorkspaceFromBlueprintStep } from "@/features/workspaces/components/create-workspace/workspace-from-blueprint-step";
+import { WorkspaceFromScratchStep } from "@/features/workspaces/components/create-workspace/workspace-from-scratch-step";
+import { cn } from "@/lib/utils";
 
 interface CreateWorkspaceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Opens straight on this step when it is available; ignored otherwise. */
+  initialMethod?: CreationMethod;
 }
 
-export function CreateWorkspaceDialog({ open, onOpenChange }: CreateWorkspaceDialogProps) {
+export function CreateWorkspaceDialog({
+  open,
+  onOpenChange,
+  initialMethod,
+}: CreateWorkspaceDialogProps) {
   // Mounted only while open, so every opening starts blank.
   if (!open) return null;
-  return <CreateWorkspaceDialogContent onOpenChange={onOpenChange} />;
+  return <CreateWorkspaceDialogContent onOpenChange={onOpenChange} initialMethod={initialMethod} />;
 }
 
 function CreateWorkspaceDialogContent({
   onOpenChange,
-}: Pick<CreateWorkspaceDialogProps, "onOpenChange">) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const createMutation = useCreateWorkspaceMutation({ deferListRefresh: true });
-  const applyMutation = useApplyWorkspaceBlueprintMutation();
-  const { setWorkspaceId } = useCurrentWorkspace();
-  const [blueprint, setBlueprint] = React.useState<WorkspaceBlueprintSummary | null>(null);
-  // The gallery has no variables: what the blueprint asks comes from its detail.
-  const detailQuery = useWorkspaceBlueprintQuery(blueprint?.key);
-  const detail = blueprint && detailQuery.data?.key === blueprint.key ? detailQuery.data : undefined;
-  const [setup, setSetup] = React.useState<BlueprintSetupValue | null>(null);
-  const [setupError, setSetupError] = React.useState<string | null>(null);
-  // Set once the workspace exists: from here on, any outcome ends in it.
-  const [created, setCreated] = React.useState<Workspace | null>(null);
-
-  // The list is refreshed only now (see `deferListRefresh`), and before the
-  // switch: a current id missing from the list falls back to the first one.
-  async function finish(workspaceId: string, href?: string) {
-    await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all() });
-    setWorkspaceId(workspaceId);
-    onOpenChange(false);
-    if (href) router.push(href);
-  }
-
-  const runner = useBlueprintApplicationRunner(
-    (application) => {
-      const count = application.result?.folders.length ?? 0;
-      toast.success(
-        count > 0
-          ? `Espaço criado com ${count} ${count === 1 ? "pasta pronta" : "pastas prontas"}.`
-          : "Espaço criado."
-      );
-      void finish(application.workspaceId, "/folders");
-    },
-    // The blueprint left nothing behind, but the workspace exists.
-    () => {
-      if (created) void finish(created.id);
-    }
-  );
-
-  const form = useForm<WorkspaceNameFormValues>({
-    resolver: zodResolver(workspaceNameSchema),
-    defaultValues: { name: "" },
+  initialMethod,
+}: Pick<CreateWorkspaceDialogProps, "onOpenChange" | "initialMethod">) {
+  // Anyone can create a workspace: no workspace nor role applies yet.
+  const { cards, canBuyTopUp } = useCreationMethods({
+    target: "workspace",
+    workspaceId: null,
+    role: undefined,
   });
+  // Decided once, at opening: cards arriving later never skip step 0 midway.
+  const [start] = React.useState<CreationStep>(() => resolveStartStep(cards, initialMethod));
+  const [step, setStep] = React.useState<CreationStep>(start);
+  const fromPicker = start === "pick";
+  // Reported by the current step: a non-idempotent call is running.
+  const [busy, setBusy] = React.useState(false);
 
-  const isLocked =
-    createMutation.isPending || applyMutation.isPending || runner.isRunning || created !== null;
-  const currentSetup = detail ? (setup ?? initialBlueprintSetup(detail)) : null;
-
-  function selectBlueprint(next: WorkspaceBlueprintSummary) {
-    if (blueprint?.key === next.key) {
-      setBlueprint(null);
-      return;
-    }
-    // Only fill the name when the user hasn't typed one, or it was the
-    // previous blueprint's.
-    const current = form.getValues("name").trim();
-    if (!current || current === blueprint?.name) {
-      form.setValue("name", next.name, { shouldValidate: form.formState.isSubmitted });
-    }
-    setBlueprint(next);
-    setSetup(null);
-    setSetupError(null);
-  }
-
-  function onSubmit(values: WorkspaceNameFormValues) {
-    if (isLocked) return;
-
-    let chosen: { key: string; setup: BlueprintSetupValue } | null = null;
-    if (blueprint) {
-      // Still loading what the blueprint asks.
-      if (!detail || !currentSetup) return;
-      const missing = missingBlueprintVariables(detail, currentSetup);
-      if (missing.length > 0) {
-        setSetupError(`Preencha: ${missing.join(", ")}.`);
-        return;
-      }
-      setSetupError(null);
-      chosen = { key: blueprint.key, setup: currentSetup };
-    }
-
-    createMutation.mutate(values, {
-      onSuccess: (workspace) => {
-        setCreated(workspace);
-        if (!chosen) {
-          toast.success("Espaço criado.");
-          void finish(workspace.id);
-          return;
-        }
-        applyMutation.mutate(
-          { workspaceId: workspace.id, key: chosen.key, input: toApplyRequest(chosen.setup) },
-          {
-            onSuccess: runner.follow,
-            // The hook already said why; the workspace itself was created.
-            onError: () => void finish(workspace.id),
-          }
-        );
-      },
-      onError: (error) => toast.error(getErrorMessage(error)),
-    });
-  }
-
-  const audience = blueprint ? getAudienceInfo(blueprint.audience) : null;
+  const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
+  const finish = useFinishWorkspaceCreation(close);
+  const backToPicker = fromPicker ? () => setStep("pick") : undefined;
+  const header = creationDialogHeader("workspace", step, null);
 
   return (
     <Dialog
       open
       onOpenChange={(next) => {
         // Closing mid-run would hide the outcome of a non-idempotent call.
-        if (isLocked) return;
+        if (busy) return;
         onOpenChange(next);
       }}
     >
       {/* Header and footer stay put; only the body scrolls on short screens. */}
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+      <DialogContent
+        className={cn(
+          "flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0",
+          creationDialogWidth(step)
+        )}
+      >
         <DialogHeader className="border-b px-6 pt-6 pb-4">
-          <DialogTitle className="text-lg">Novo espaço</DialogTitle>
-          <DialogDescription>
-            Comece do zero ou escolha um modelo: o TaskFlow cria as pastas e o que liga uma à
-            outra. Você será o proprietário.
-          </DialogDescription>
+          <DialogTitle className="text-lg">{header.title}</DialogTitle>
+          <DialogDescription>{header.description}</DialogDescription>
         </DialogHeader>
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
-              {blueprint && audience ? (
-                <div className="flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 animate-in fade-in-0 slide-in-from-top-1">
-                  <span
-                    aria-hidden
-                    className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-lg"
-                  >
-                    {audience.icon}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">Usando “{blueprint.name}”</p>
-                    <p className="text-xs text-muted-foreground">
-                      Já vem com {formatBlueprintCounts(blueprint)}.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isLocked}
-                    onClick={() => setBlueprint(null)}
-                  >
-                    <X /> Começar do zero
-                  </Button>
-                </div>
-              ) : null}
-
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Nome do espaço</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Marketing Team" autoFocus disabled={isLocked} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {blueprint && detailQuery.isError ? (
-                <ErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} />
-              ) : blueprint ? (
-                <BlueprintSetupFields
-                  blueprint={detail}
-                  value={currentSetup}
-                  onChange={setSetup}
-                  disabled={isLocked}
-                />
-              ) : null}
-              {setupError ? <p className="text-sm text-destructive">{setupError}</p> : null}
-              {runner.isRunning ? (
-                <InstantiationProgress
-                  done={runner.application?.progressDone ?? 0}
-                  total={runner.application?.progressTotal ?? 0}
-                  label="Montando o espaço…"
-                />
-              ) : null}
-
-              {!blueprint ? (
-                <div className="space-y-3 border-t pt-5">
-                  <p className="flex items-center gap-1.5 text-sm font-medium">
-                    <LayoutTemplate className="size-4 text-primary" />
-                    Comece com um modelo pronto
-                  </p>
-                  <BlueprintPicker
-                    selectedKey={null}
-                    onSelect={selectBlueprint}
-                    disabled={isLocked}
-                  />
-                </div>
-              ) : null}
-            </div>
-
-            <DialogFooter className="mx-0 mb-0 px-6 py-4">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isLocked}
-                onClick={() => onOpenChange(false)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={isLocked || (blueprint !== null && !detail)}
-                loading={isLocked}
-              >
-                {blueprint
-                  ? isLocked
-                    ? "Montando espaço…"
-                    : "Criar a partir do modelo"
-                  : "Criar espaço"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+        {step === "pick" ? (
+          <CreationMethodPicker
+            target="workspace"
+            workspaceId={null}
+            cards={cards}
+            canBuyTopUp={canBuyTopUp}
+            onContinue={setStep}
+            onCancel={close}
+          />
+        ) : step === "scratch" ? (
+          <WorkspaceFromScratchStep onBack={backToPicker} onBusyChange={setBusy} onClose={close} />
+        ) : step === "template" ? (
+          <WorkspaceFromBlueprintStep onBack={backToPicker} onBusyChange={setBusy} onClose={close} />
+        ) : (
+          <ImmersionStep
+            target="workspace"
+            workspaceId={null}
+            parentFolder={null}
+            onBack={backToPicker}
+            onBusyChange={setBusy}
+            onClose={close}
+            onUseTemplate={() => setStep("template")}
+            onStartFromScratch={() => setStep("scratch")}
+            onFinished={({ workspaceId }) => void finish(workspaceId, "/folders")}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
