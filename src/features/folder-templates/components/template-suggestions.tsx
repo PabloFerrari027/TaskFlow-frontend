@@ -18,7 +18,8 @@ import type {
   FolderTemplateSummary,
 } from "@/types/folder-template";
 
-const SUGGESTION_COUNT = 8;
+// Also the page size step 0 counts with, so both share one query key.
+export const TEMPLATE_SUGGESTION_COUNT = 8;
 const SEARCH_DELAY_MS = 350;
 const MIN_SEARCH_LENGTH = 3;
 
@@ -118,11 +119,11 @@ export function TemplateSuggestions({
   );
   const categoriesQuery = useFolderTemplateCategoriesQuery();
   const workspaceQuery = useWorkspaceFolderTemplatesQuery(workspaceId);
-  const defaultQuery = useFolderTemplatesQuery({ page: 1, limit: SUGGESTION_COUNT });
+  const defaultQuery = useFolderTemplatesQuery({ page: 1, limit: TEMPLATE_SUGGESTION_COUNT });
   // With no search this is the same key as `defaultQuery`, so no extra request.
   const searchQuery = useFolderTemplatesQuery({
     page: 1,
-    limit: SUGGESTION_COUNT,
+    limit: TEMPLATE_SUGGESTION_COUNT,
     search: debounced || undefined,
   });
 
@@ -170,10 +171,10 @@ export function TemplateSuggestions({
 
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-4">
         {isLoading
-          ? Array.from({ length: SUGGESTION_COUNT }).map((_, i) => (
+          ? Array.from({ length: TEMPLATE_SUGGESTION_COUNT }).map((_, i) => (
               <Skeleton key={i} className="h-36 w-full rounded-xl" />
             ))
-          : templates.slice(0, SUGGESTION_COUNT).map((template) => (
+          : templates.slice(0, TEMPLATE_SUGGESTION_COUNT).map((template) => (
               <SuggestionTile
                 key={template.id}
                 template={template}

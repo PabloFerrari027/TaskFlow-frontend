@@ -29,13 +29,17 @@ import type {
   UpdateFolderTemplateRequest,
 } from "@/types/folder-template";
 
-export function useFolderTemplatesQuery(filters: FolderTemplateFilters) {
+export function useFolderTemplatesQuery(
+  filters: FolderTemplateFilters,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: queryKeys.folderTemplates.list(filters),
     queryFn: () => folderTemplatesService.list(filters),
     // Keeps the current page on screen while the next filter/page loads,
     // instead of flashing the skeleton on every keystroke.
     placeholderData: keepPreviousData,
+    enabled: options?.enabled,
   });
 }
 
