@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
+import { shouldAutofillName } from "@/features/creation/lib/autofill-name";
 import type { CreationStepProps } from "@/features/creation/components/creation-step-props";
 import { InstantiationProgress } from "@/features/folder-templates/components/template-choices-fields";
 import {
@@ -83,6 +84,9 @@ export function WorkspaceFromBlueprintStep({
     }
   );
 
+  // Last name filled in from a pick, to tell it apart from one the user typed.
+  const autofilledName = React.useRef<string | null>(null);
+
   const form = useForm<WorkspaceNameFormValues>({
     resolver: zodResolver(workspaceNameSchema),
     defaultValues: { name: "" },
@@ -95,15 +99,11 @@ export function WorkspaceFromBlueprintStep({
   React.useEffect(() => onBusyChange(isLocked), [isLocked, onBusyChange]);
 
   function selectBlueprint(next: WorkspaceBlueprintSummary) {
-    if (blueprint?.key === next.key) {
-      setBlueprint(null);
-      return;
-    }
-    // Only fill the name when the user hasn't typed one, or it was the
-    // previous blueprint's.
-    const current = form.getValues("name").trim();
-    if (!current || current === blueprint?.name) {
+    // Only fill the name when the user hasn't typed one, or it is still the
+    // one filled from an earlier blueprint (the gallery shows after "Trocar modelo").
+    if (shouldAutofillName(form.getValues("name"), autofilledName.current)) {
       form.setValue("name", next.name, { shouldValidate: form.formState.isSubmitted });
+      autofilledName.current = next.name;
     }
     setBlueprint(next);
     setSetup(null);

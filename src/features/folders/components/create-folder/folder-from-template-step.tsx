@@ -18,6 +18,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { shouldAutofillName } from "@/features/creation/lib/autofill-name";
 import {
   createFolderSchema,
   type CreateFolderFormValues,
@@ -85,6 +86,9 @@ export function FolderFromTemplateStep({
     router.push(`/folders/${folderId}/items`);
   });
 
+  // Last name filled in from a pick, to tell it apart from one the user typed.
+  const autofilledName = React.useRef<string | null>(null);
+
   const form = useForm<CreateFolderFormValues>({
     resolver: zodResolver(createFolderSchema),
     defaultValues: { name: "", description: "" },
@@ -98,15 +102,11 @@ export function FolderFromTemplateStep({
   React.useEffect(() => onBusyChange(isLocked), [isLocked, onBusyChange]);
 
   function selectTemplate(next: FolderTemplateSummary) {
-    if (template?.id === next.id) {
-      setTemplate(null);
-      return;
-    }
-    // Only fill the name when the user hasn't typed one, or it was the
-    // previous template's.
-    const current = form.getValues("name").trim();
-    if (!current || current === template?.name) {
+    // Only fill the name when the user hasn't typed one, or it is still the
+    // one filled from an earlier template (the gallery shows after "Trocar modelo").
+    if (shouldAutofillName(form.getValues("name"), autofilledName.current)) {
       form.setValue("name", next.name, { shouldValidate: form.formState.isSubmitted });
+      autofilledName.current = next.name;
     }
     setTemplate(next);
     setChoices(null);
