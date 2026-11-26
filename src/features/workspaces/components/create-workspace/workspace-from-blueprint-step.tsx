@@ -15,6 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import type { CreationStepProps } from "@/features/creation/components/creation-step-props";
 import { InstantiationProgress } from "@/features/folder-templates/components/template-choices-fields";
@@ -33,6 +34,7 @@ import {
   useApplyWorkspaceBlueprintMutation,
   useBlueprintApplicationRunner,
   useWorkspaceBlueprintQuery,
+  useWorkspaceBlueprintsQuery,
 } from "@/features/workspace-blueprints/hooks/use-workspace-blueprints";
 import { getAudienceInfo } from "@/features/workspace-blueprints/lib/audiences";
 import { workspaceNameSchema, type WorkspaceNameFormValues } from "@/features/workspaces/schemas";
@@ -52,6 +54,8 @@ export function WorkspaceFromBlueprintStep({
   onClose,
 }: CreationStepProps): React.JSX.Element {
   const createMutation = useCreateWorkspaceMutation({ deferListRefresh: true });
+  // Same key as the gallery's own query: only reads its state, no extra request.
+  const catalogQuery = useWorkspaceBlueprintsQuery();
   const applyMutation = useApplyWorkspaceBlueprintMutation();
   const finish = useFinishWorkspaceCreation(onClose);
   const [blueprint, setBlueprint] = React.useState<WorkspaceBlueprintSummary | null>(null);
@@ -203,6 +207,25 @@ export function WorkspaceFromBlueprintStep({
                 />
               ) : null}
             </>
+          ) : catalogQuery.isError ? (
+            // The gallery renders nothing on error: say why and offer a retry.
+            <ErrorState
+              title="Não foi possível carregar os modelos"
+              error={catalogQuery.error}
+              onRetry={() => catalogQuery.refetch()}
+            />
+          ) : catalogQuery.data && catalogQuery.data.length === 0 ? (
+            <EmptyState
+              title="Nenhum modelo disponível agora."
+              description="Você ainda pode começar do zero."
+              action={
+                onBack ? (
+                  <Button type="button" variant="outline" onClick={onBack}>
+                    Voltar
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             <BlueprintPicker selectedKey={null} onSelect={selectBlueprint} disabled={isLocked} />
           )}

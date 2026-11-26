@@ -7,6 +7,8 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@/components/shared/error-state";
 import { DialogFooter } from "@/components/ui/dialog";
 import {
   Form,
@@ -25,6 +27,8 @@ import { useCurrentWorkspace } from "@/features/workspaces/context/current-works
 import {
   useInstantiateFolderTemplateMutation,
   useFolderTemplateQuery,
+  useFolderTemplatesQuery,
+  useWorkspaceFolderTemplatesQuery,
 } from "@/features/folder-templates/hooks/use-folder-templates";
 import { useInstantiationRunner } from "@/features/folder-templates/hooks/use-instantiation-runner";
 import {
@@ -36,7 +40,10 @@ import {
   toChoicesRequest,
   type TemplateChoicesValue,
 } from "@/features/folder-templates/components/template-choices-fields";
-import { TemplateSuggestions } from "@/features/folder-templates/components/template-suggestions";
+import {
+  TEMPLATE_SUGGESTION_COUNT,
+  TemplateSuggestions,
+} from "@/features/folder-templates/components/template-suggestions";
 import { getCategoryInfo } from "@/features/folder-templates/lib/categories";
 import { formatTemplateCounts } from "@/features/folder-templates/lib/template-labels";
 import type { FolderTemplateSummary } from "@/types/folder-template";
@@ -57,6 +64,16 @@ export function FolderFromTemplateStep({
   const { workspace } = useCurrentWorkspace();
   const instantiateMutation = useInstantiateFolderTemplateMutation(workspaceId);
   const [search, setSearch] = React.useState("");
+  // Same keys as the suggestions' default lists: only reads their state, no
+  // extra request. The suggestions render nothing when both come back empty.
+  const workspaceCatalog = useWorkspaceFolderTemplatesQuery(workspaceId);
+  const systemCatalog = useFolderTemplatesQuery({ page: 1, limit: TEMPLATE_SUGGESTION_COUNT });
+  const catalogSettled = !workspaceCatalog.isLoading && !systemCatalog.isLoading;
+  const catalogEmpty =
+    catalogSettled &&
+    (workspaceCatalog.data?.length ?? 0) === 0 &&
+    (systemCatalog.data?.data.length ?? 0) === 0;
+  const catalogFailed = catalogEmpty && (workspaceCatalog.isError || systemCatalog.isError);
   const [template, setTemplate] = React.useState<FolderTemplateSummary | null>(null);
   // The list has no `preview`: what the template asks comes from its detail.
   const detailQuery = useFolderTemplateQuery(template?.id);
@@ -199,6 +216,27 @@ export function FolderFromTemplateStep({
                 />
               ) : null}
             </>
+          ) : catalogFailed ? (
+            <ErrorState
+              title="Não foi possível carregar os modelos"
+              error={systemCatalog.error ?? workspaceCatalog.error}
+              onRetry={() => {
+                if (systemCatalog.isError) void systemCatalog.refetch();
+                if (workspaceCatalog.isError) void workspaceCatalog.refetch();
+              }}
+            />
+          ) : catalogEmpty ? (
+            <EmptyState
+              title="Nenhum modelo disponível agora."
+              description="Você ainda pode começar do zero."
+              action={
+                onBack ? (
+                  <Button type="button" variant="outline" onClick={onBack}>
+                    Voltar
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             <>
               <div className="space-y-2">
