@@ -44,7 +44,11 @@ function UseAction({
         <Button size="lg" onClick={() => setCreateWorkspaceOpen(true)}>
           <Plus /> Criar espaço
         </Button>
-        <CreateWorkspaceDialog open={createWorkspaceOpen} onOpenChange={setCreateWorkspaceOpen} />
+        <CreateWorkspaceDialog
+          open={createWorkspaceOpen}
+          onOpenChange={setCreateWorkspaceOpen}
+          initialMethod="scratch"
+        />
       </div>
     );
   }
