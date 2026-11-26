@@ -61,9 +61,14 @@ export default function HomePage() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = React.useState(false);
   const [initialMethod, setInitialMethod] = React.useState<CreationMethod | undefined>();
-  const features = useMyFeaturesQuery(null).data;
   const foldersQuery = useFoldersQuery(workspaceId);
   const stats = useHomeStats(workspaceId, userId);
+
+  // The flags only matter for the empty state's "Montar com a IA" button.
+  const isEmpty = !workspaceLoading && !workspace;
+  const featuresQuery = useMyFeaturesQuery(null, { enabled: isEmpty });
+  // Same reading as the dialog: only a successful answer counts.
+  const features = featuresQuery.status === "success" ? featuresQuery.data : undefined;
 
   const now = new Date();
   const firstName = name?.split(/\s+/)[0];
@@ -77,7 +82,7 @@ export default function HomePage() {
       )}`
     : todayLabel(now);
 
-  if (!workspaceLoading && !workspace) {
+  if (isEmpty) {
     return (
       <div className="space-y-8">
         <PageHeader title={title} description={todayLabel(now)} />
