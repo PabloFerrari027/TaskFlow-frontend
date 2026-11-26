@@ -32,17 +32,20 @@ export interface FolderStepProps extends CreationStepProps {
 
 /**
  * "Começar do zero": a blank folder (or sub-folder), name and description.
- * Never reports busy: closing was never locked during a plain create.
+ * Reports busy while the POST runs: the dialog content unmounts on close,
+ * which would drop the navigation in `onSuccess` and allow a duplicate create.
  */
 export function FolderFromScratchStep({
   workspaceId,
   parent,
   onBack,
+  onBusyChange,
   onClose,
 }: FolderStepProps): React.JSX.Element {
   const router = useRouter();
   const createMutation = useCreateFolderMutation(workspaceId);
   const isLocked = createMutation.isPending;
+  React.useEffect(() => onBusyChange(isLocked), [isLocked, onBusyChange]);
 
   const form = useForm<CreateFolderFormValues>({
     resolver: zodResolver(createFolderSchema),
@@ -121,7 +124,7 @@ export function FolderFromScratchStep({
               Voltar
             </Button>
           ) : null}
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" disabled={isLocked} onClick={onClose}>
             Cancelar
           </Button>
           <Button type="submit" disabled={isLocked} loading={isLocked}>
