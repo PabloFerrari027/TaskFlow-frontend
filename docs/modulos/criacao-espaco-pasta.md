@@ -1,6 +1,6 @@
 # Módulo criação de espaço e de pasta (frontend)
 
-Estado atual da fase F1: a **etapa 0** ("Como você quer começar?") dos diálogos de novo espaço e de nova pasta. Spec: `specs/criacao-workspace-pasta-opcoes.md` §4–5 (decisões D19 e D20). Não há endpoint novo além de **ler** `GET /features/me`: "do zero" e "modelo" fazem as mesmas chamadas de antes.
+Estado atual da fase F1: a **etapa 0** ("Como você quer começar?") dos diálogos de novo espaço e de nova pasta. Spec: `criacao-workspace-pasta-opcoes.md` §4–5 (decisões D19 e D20), na spec do workspace de orquestração (fora deste repo). Não há endpoint novo além de **ler** `GET /features/me`: "do zero" e "modelo" fazem as mesmas chamadas de antes.
 
 ## O que o usuário vê
 
@@ -16,6 +16,9 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 - Cota de IA esgotada: o cartão 3 fica visível e desabilitado, com o motivo "Seu limite de IA deste período acabou". Só se `quota.topUp.purchasable`, aparece o link "Comprar créditos" (`/settings/billing#recarga`), que fecha o diálogo ao navegar.
 - A última escolha fica em `localStorage` e só **pré-seleciona** o cartão (se ainda estiver habilitado; senão, "Começar do zero").
 - Passo da IA: hoje é um **placeholder** ("A conversa com a IA chega em breve…") com os atalhos "Começar do zero" e "Usar um modelo". A F4a o substitui.
+- Passo "Usar um modelo": se o catálogo falha, aparece o `ErrorState` ("Não foi possível carregar os modelos", com "Tentar novamente", que refaz só a consulta que falhou); se vem vazio, aparece o `EmptyState` "Nenhum modelo disponível agora." com "Voltar" (quando o passo veio da etapa 0; sempre há "Cancelar"). Os passos leem o estado das mesmas consultas da galeria (mesma `queryKey`), sem request extra.
+- Busca de modelo da pasta ("Buscar modelo"): uma busca concluída sem resultado mostra "Nenhum modelo encontrado para “{termo}”." acima da lista padrão.
+- Nome preenchido pelo modelo: escolher um modelo preenche o nome se ele está vazio ou ainda é o último nome preenchido automaticamente (`shouldAutofillName`). Escolher A, "Trocar modelo" e escolher B deixa o nome de B; um nome editado pelo usuário é mantido.
 - Home sem espaço: ao lado de "Criar espaço" há o botão "Montar com a IA", que abre o diálogo direto no passo da IA.
 
 ## Arquivos
@@ -23,6 +26,7 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 | Arquivo | Papel |
 |---|---|
 | `features/creation/lib/creation-methods.ts` | Regras puras: `resolveCreationCards`, `resolveStartStep`, `pickDefaultMethod`, `isImmersionEnabled`, textos de título/descrição/cartão e largura do diálogo. Sem imports de runtime (testado com `node --test`) |
+| `features/creation/lib/autofill-name.ts` | `shouldAutofillName`: decide se escolher um modelo pode sobrescrever o nome (testado com `node --test`) |
 | `features/creation/lib/last-creation-method.ts` | Lê e grava a última escolha no `localStorage`, tudo em try/catch |
 | `features/creation/hooks/use-creation-methods.ts` | Junta papel, flags e cota e devolve `{ cards, canBuyTopUp }` |
 | `features/creation/hooks/use-template-count.ts` | N do cartão "modelo" (`null` enquanto carrega ou em erro); só monta na etapa 0 |
@@ -35,7 +39,7 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 | `features/workspaces/components/create-workspace-dialog.tsx` | Diálogo de espaço com `step` local; passos em `create-workspace/workspace-from-scratch-step.tsx` e `workspace-from-blueprint-step.tsx`; `use-finish-workspace-creation.ts` |
 | `features/folders/components/create-folder-dialog.tsx` | Diálogo de pasta/subpasta; passos `FolderFromScratchStep` e `FolderFromTemplateStep` |
 
-Os passos "do zero" e "modelo" foram **movidos** dos diálogos antigos, sem reescrever a lógica; toasts e rótulos continuam idênticos.
+Os passos "do zero" e "modelo" foram **movidos** dos diálogos antigos: chamadas, payloads, toasts, rótulos e destino da navegação continuam idênticos. Mudou o comportamento em volta deles: o "do zero" da pasta agora trava o fechamento durante o POST (antes, fechar nesse meio-tempo perdia a navegação até a pasta criada e permitia criar outra), o passo de modelo ganhou os estados de erro e de vazio, e o nome automático passou a acompanhar a troca de modelo.
 
 ## Regras de exibição
 
@@ -56,14 +60,18 @@ Comportamentos de reconciliação:
 
 - **O passo inicial é calculado uma vez, ao abrir** (`useState` com `resolveStartStep`). Cartões que chegam depois nunca pulam a etapa 0 no meio do uso. "Voltar" só existe quando o diálogo abriu na etapa 0.
 - **O seletor deriva a seleção a cada render.** A escolha explícita vale enquanto o cartão estiver habilitado; senão vale a última escolha guardada, senão "Começar do zero". Quando flags e cota chegam de forma assíncrona e mudam os cartões, a seleção se reconcilia sozinha. "Continuar" nunca envia um método desabilitado (fica desabilitado se não há seleção válida).
-- O diálogo só monta quando está aberto, então cada abertura recomeça do zero. Com uma chamada não idempotente em andamento (`onBusyChange(true)`), fechar e voltar ficam travados.
+- O diálogo só monta quando está aberto, então cada abertura recomeça do zero, e fechar desmonta o passo (o `onSuccess` de uma mutation em voo não roda mais). Por isso todo passo que faz uma chamada não idempotente reporta `onBusyChange(true)` enquanto ela roda, e o diálogo ignora o fechamento (Esc, clique fora, X) e os passos desabilitam "Cancelar" e "Voltar":
+  - espaço, "do zero": do POST até a troca de espaço e a navegação;
+  - espaço, "modelo": do POST do espaço até o fim da aplicação do modelo;
+  - pasta, "do zero": durante o POST;
+  - pasta, "modelo": durante a instanciação e a execução em fila, até a navegação.
 
 ## Pontos de entrada e `initialMethod`
 
 | Onde | Diálogo | `initialMethod` |
 |---|---|---|
 | Home (sem espaço), "Criar espaço" | espaço | nenhum |
-| Home (sem espaço), "Montar com a IA" | espaço | `"immersion"` (o botão só aparece depois que as flags carregaram e `isImmersionEnabled(features, "workspace")`) |
+| Home (sem espaço), "Montar com a IA" | espaço | `"immersion"` (a home só consulta `GET /features/me` no estado sem espaço; o botão só aparece com a consulta em `success` e `isImmersionEnabled(features, "workspace")`, o mesmo critério do diálogo) |
 | Home, "Nova pasta" | pasta | nenhum |
 | `/workspaces`, botão de criar | espaço | nenhum |
 | `/folders` (sem espaço), "Criar espaço" | espaço | nenhum |
@@ -102,13 +110,15 @@ interface ImmersionStepProps extends CreationStepProps {
 
 Ao terminar, `onFinished` leva o usuário à estrutura criada: espaço vai para `/folders` (via `useFinishWorkspaceCreation`, que troca o espaço atual); pasta fecha o diálogo e vai para `/folders/{folderId}/items`. O placeholder nunca chama a API nem `onBusyChange(true)`. O `CreationMethodPicker` já tem o slot `banner` para a faixa "você tem uma conversa com a IA em andamento" da F4a.
 
+**Cota esgotada é responsabilidade do `ImmersionStep` da F4a.** O cartão 3 só fica desabilitado quando a cota já está no cache. Com `initialMethod="immersion"` (botão da home) e a cota ainda fora do cache, `resolveStartStep` abre o passo da IA mesmo que a cota esteja esgotada. A F4a precisa tratar por conta própria o 429 do backend (cota esgotada) ao iniciar a conversa, com a mensagem e o link de recarga quando houver, e oferecer "Usar um modelo" e "Começar do zero".
+
 ## `localStorage`
 
 Chave `taskflow:creation-method:<target>` (`workspace` ou `folder`), valor `scratch`, `template` ou `immersion`. Leitura e escrita sempre em try/catch (SSR, janela privada, dados bloqueados); valor desconhecido lê como "nenhum". Só pré-seleciona, nunca decide nada.
 
 ## Como testar
 
-- `npm run test:unit` (`node --test`, ADR 0002; Node >= 22.18, o `.nvmrc` fixa a 24): cobre as regras puras (`creation-methods.test.ts`), a persistência (`last-creation-method.test.ts`) e `isAiQuotaExhausted` (`features/plans/lib/ai-quota.test.ts`). Componentes e hooks não têm teste automático.
+- `npm run test:unit` (`node --test`, ADR 0002; Node >= 22.18, o `.nvmrc` fixa a 24): cobre as regras puras (`creation-methods.test.ts`), o nome automático (`autofill-name.test.ts`), a persistência (`last-creation-method.test.ts`) e `isAiQuotaExhausted` (`features/plans/lib/ai-quota.test.ts`). Componentes e hooks não têm teste automático.
 - Roteiro manual (flags `immersions`, `immersions.workspace` e `immersions.folder` ligadas e desligadas):
   1. Espaço, flag ligada: 3 cartões; flag desligada: 2 cartões; "Continuar" abre o passo certo e "Voltar" retorna à etapa 0.
   2. Pasta como MEMBER: a etapa 0 é pulada e abre o "do zero". Como OWNER/ADMIN: 3 cartões.
@@ -116,8 +126,11 @@ Chave `taskflow:creation-method:<target>` (`workspace` ou `folder`), valor `scra
   4. Reabrir o diálogo: o cartão da última escolha vem marcado.
   5. Home sem espaço: "Montar com a IA" só depois das flags e abre direto no passo da IA, sem "Voltar".
   6. Página de um modelo sem espaço: "Criar espaço" abre direto no "do zero".
-  7. "Do zero" e "modelo" criam como antes (mesmos toasts e navegação).
-  8. 375 px: cartões em 1 coluna, sem rolagem horizontal.
+  7. "Do zero" e "modelo" criam como antes (mesmos toasts e navegação). Durante a criação, Esc, clique fora, "Cancelar" e "Voltar" não fecham o diálogo.
+  8. Passo de modelo com o catálogo fora do ar: `ErrorState` com "Tentar novamente"; com o catálogo vazio: "Nenhum modelo disponível agora." com "Voltar".
+  9. Modelo da pasta: buscar um termo sem resultado mostra "Nenhum modelo encontrado para “{termo}”." acima da lista padrão.
+  10. Escolher o modelo A, "Trocar modelo" e escolher B: o nome vira o de B; se o nome foi editado, ele fica.
+  11. 375 px: cartões em 1 coluna, sem rolagem horizontal.
 
 ## Decisões
 
@@ -125,6 +138,6 @@ Chave `taskflow:creation-method:<target>` (`workspace` ou `folder`), valor `scra
 
 ## Limites
 
-- O passo da IA é um placeholder até a F4a.
+- O passo da IA é um placeholder até a F4a. O editor local da proposta (ADR 0005, D20) ainda não existe.
 - Backend sem a F3a (sem as chaves `immersions*` em `GET /features/me`) equivale a flag desligada: o cartão 3 nunca aparece.
 - A contagem de modelos (N) depende de consultas ao catálogo; sem resposta, o cartão usa o texto genérico.
