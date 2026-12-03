@@ -20,6 +20,9 @@ import {
   type CreationMethod,
   type CreationStep,
 } from "@/features/creation/lib/creation-methods";
+import { ResumeImmersionBanner } from "@/features/immersions/components/resume-immersion-banner";
+import { useActiveImmersionsQuery } from "@/features/immersions/hooks/use-immersions";
+import { findResumableSession } from "@/features/immersions/lib/immersion-flow";
 import { ImmersionStep } from "@/features/immersions/components/immersion-step";
 import { FolderFromScratchStep } from "@/features/folders/components/create-folder/folder-from-scratch-step";
 import { FolderFromTemplateStep } from "@/features/folders/components/create-folder/folder-from-template-step";
@@ -77,6 +80,19 @@ function CreateFolderDialogContent({
   const [start] = React.useState<CreationStep>(() => resolveStartStep(cards, initialMethod));
   const [step, setStep] = React.useState<CreationStep>(start);
   const fromPicker = start === "pick";
+  // Set together with `step` so ImmersionStep sees it at mount (read once).
+  const [resumeSessionId, setResumeSessionId] = React.useState<string | null>(null);
+  // Members (or flag off) get no immersion card, hence no query.
+  const immersionAvailable = cards.some((card) => card.method === "immersion" && !card.disabled);
+  const activeQuery = useActiveImmersionsQuery({ enabled: immersionAvailable });
+  const resumable =
+    immersionAvailable && activeQuery.data
+      ? findResumableSession(activeQuery.data, {
+          target: "FOLDER",
+          workspaceId,
+          parentFolderId: parent?.id ?? null,
+        })
+      : null;
   // Reported by the current step: a non-idempotent call is running.
   const [busy, setBusy] = React.useState(false);
 
@@ -111,6 +127,18 @@ function CreateFolderDialogContent({
             workspaceId={workspaceId}
             cards={cards}
             canBuyTopUp={canBuyTopUp}
+            banner={
+              resumable ? (
+                <ResumeImmersionBanner
+                  session={resumable}
+                  onContinue={() => {
+                    setResumeSessionId(resumable.id);
+                    setStep("immersion");
+                  }}
+                  onDiscarded={() => void activeQuery.refetch()}
+                />
+              ) : null
+            }
             onContinue={setStep}
             onCancel={close}
           />
@@ -139,6 +167,7 @@ function CreateFolderDialogContent({
             onBusyChange={setBusy}
             onClose={close}
             canBuyTopUp={canBuyTopUp}
+            resumeSessionId={resumeSessionId}
             onUseTemplate={() => setStep("template")}
             onStartFromScratch={() => setStep("scratch")}
             onFinished={({ folderId }) => {
