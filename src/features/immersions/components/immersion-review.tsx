@@ -56,7 +56,6 @@ export function ImmersionReview({
     const stored = loadEditedProposal(session.id, session.proposalVersion, "FOLDER");
     return stored?.kind === "FOLDER" ? stored : original;
   });
-  const [folderName, setFolderName] = React.useState(proposal?.name ?? "");
   const [includeExampleItems, setIncludeExampleItems] = React.useState(true);
   const [confirmingCorrect, setConfirmingCorrect] = React.useState(false);
   const apply = useApplyImmersion(session.id);
@@ -69,6 +68,7 @@ export function ImmersionReview({
   if (!proposal) return null;
 
   const pains = painsAddressed(proposal, session.brief);
+  const folderName = proposal.name;
   const trimmedName = folderName.trim();
   const nameValid = trimmedName.length >= 1 && trimmedName.length <= NAME_MAX;
   const previousFailure = session.errorCode !== null;
@@ -78,10 +78,13 @@ export function ImmersionReview({
       ? getBulkItemErrorMessage({ code: session.errorCode })
       : null;
 
-  function handleDraftChange(draft: ProposalDraft) {
-    const next = { ...(proposal as FolderProposal), draft };
+  function updateProposal(next: FolderProposal) {
     setProposal(next);
     saveEditedProposal(session.id, session.proposalVersion, next);
+  }
+
+  function handleDraftChange(draft: ProposalDraft) {
+    updateProposal({ ...(proposal as FolderProposal), draft });
   }
 
   function handleCreate() {
@@ -140,7 +143,7 @@ export function ImmersionReview({
             maxLength={NAME_MAX}
             aria-invalid={!nameValid}
             disabled={pending}
-            onChange={(e) => setFolderName(e.target.value)}
+            onChange={(e) => updateProposal({ ...proposal, name: e.target.value })}
           />
         </div>
 

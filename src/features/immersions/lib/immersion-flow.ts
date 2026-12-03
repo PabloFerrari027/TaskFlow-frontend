@@ -78,6 +78,15 @@ export function hasReachedTurnLimit(s: Pick<Immersion, "userTurns" | "maxUserTur
   return s.userTurns >= s.maxUserTurns;
 }
 
+// "Corrigir" on the understanding card: at the answer cap the chat would be a
+// dead end, so the session is reopened (the server grants +2 answers, allowed
+// from INTERVIEWING too); below the cap it just goes back to the chat.
+export function correctionAction(
+  s: Pick<Immersion, "status" | "userTurns" | "maxUserTurns">,
+): "reopen" | "chat" {
+  return s.status === "INTERVIEWING" && hasReachedTurnLimit(s) ? "reopen" : "chat";
+}
+
 export function canFinishInterview(s: TurnState): boolean {
   return (s.coverage.pains && s.coverage.goals) || hasReachedTurnLimit(s);
 }
@@ -100,7 +109,8 @@ export function understandingParts(brief: ImmersionBrief): {
   };
 }
 
-export function painsAddressed(proposal: FolderProposal, brief: ImmersionBrief): string[] {
+export function painsAddressed(
+  proposal: Pick<FolderProposal, "addressesPains">, brief: ImmersionBrief): string[] {
   const seen = new Set<number>();
   const out: string[] = [];
   for (const i of proposal.addressesPains) {
@@ -158,14 +168,31 @@ export function findResumableSession(
   let best: ImmersionSummary | null = null;
   for (const s of list) {
     if (CLOSED_STATUSES.has(s.status)) continue;
+    if (s.target !== where.target) continue;
+    // A workspace session may already own an (empty) workspace after a failed
+    // apply, so for WORKSPACE any open session matches regardless of ids.
     if (
-      s.target !== where.target ||
-      s.workspaceId !== where.workspaceId ||
-      s.parentFolderId !== where.parentFolderId
+      where.target === "FOLDER" &&
+      (s.workspaceId !== where.workspaceId || s.parentFolderId !== where.parentFolderId)
     ) {
       continue;
     }
     if (!best || Date.parse(s.lastActivityAt) > Date.parse(best.lastActivityAt)) best = s;
   }
   return best;
+}
+
+export function proposingLabel(
+  s: Pick<Immersion, "target" | "progressDone" | "progressTotal" | "progressFolderNames">,
+): string {
+  if (s.target === "FOLDER") return "Desenhando as etapas…";
+  if (s.progressTotal === 0) return "Desenhando o espaço…";
+  const n = Math.min(s.progressDone + 1, s.progressTotal);
+  const name = s.progressFolderNames[n - 1];
+  return name ? `Pasta ${n} de ${s.progressTotal}: ${name}` : `Pasta ${n} de ${s.progressTotal}`;
+}
+
+export function applyButtonLabel(target: ImmersionTarget, folderCount: number): string {
+  if (target === "FOLDER") return "Criar pasta";
+  return `Criar espaço com ${folderCount} ${folderCount === 1 ? "pasta" : "pastas"}`;
 }

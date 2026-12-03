@@ -6,10 +6,14 @@ import type {
   ImmersionCoverage,
   ImmersionStatus,
   ImmersionSummary,
+  Immersion,
 } from "@/types/immersion";
 import {
+  applyButtonLabel,
+  proposingLabel,
   canFinishInterview,
   chatFailureAction,
+  correctionAction,
   COVERAGE_TOPICS,
   failureActions,
   fallbackFor,
@@ -272,6 +276,93 @@ describe("interviewRoundKey", () => {
     assert.notEqual(
       interviewRoundKey({ ...base, proposalCount: 1 }),
       interviewRoundKey({ ...base, proposalCount: 1, maxUserTurns: 10 }),
+    );
+  });
+});
+
+describe("correctionAction", () => {
+  const base = { status: "INTERVIEWING" as const, userTurns: 3, maxUserTurns: 8 };
+
+  it("no teto, Corrigir reabre", () => {
+    assert.equal(correctionAction({ ...base, userTurns: 8 }), "reopen");
+  });
+
+  it("abaixo do teto, Corrigir só volta à conversa", () => {
+    assert.equal(correctionAction(base), "chat");
+  });
+
+  it("acima do teto também reabre", () => {
+    assert.equal(correctionAction({ ...base, userTurns: 9 }), "reopen");
+  });
+});
+
+describe("proposingLabel", () => {
+  const mk = (over: Partial<Pick<Immersion, "target" | "progressDone" | "progressTotal" | "progressFolderNames">>) => ({
+    target: "WORKSPACE" as const,
+    progressDone: 0,
+    progressTotal: 0,
+    progressFolderNames: [] as string[],
+    ...over,
+  });
+  const names = ["Vendas", "Estoque", "Financeiro", "Equipe"];
+  it("pasta", () => {
+    assert.equal(proposingLabel(mk({ target: "FOLDER" })), "Desenhando as etapas…");
+  });
+  it("espaço sem outline", () => {
+    assert.equal(proposingLabel(mk({})), "Desenhando o espaço…");
+  });
+  it("espaço com progresso", () => {
+    assert.equal(
+      proposingLabel(mk({ progressDone: 1, progressTotal: 4, progressFolderNames: names })),
+      "Pasta 2 de 4: Estoque",
+    );
+    assert.equal(
+      proposingLabel(mk({ progressDone: 4, progressTotal: 4, progressFolderNames: names })),
+      "Pasta 4 de 4: Equipe",
+    );
+  });
+  it("sem nomes", () => {
+    assert.equal(proposingLabel(mk({ progressTotal: 3 })), "Pasta 1 de 3");
+  });
+});
+
+describe("applyButtonLabel", () => {
+  it("pasta", () => assert.equal(applyButtonLabel("FOLDER", 1), "Criar pasta"));
+  it("espaço singular e plural", () => {
+    assert.equal(applyButtonLabel("WORKSPACE", 1), "Criar espaço com 1 pasta");
+    assert.equal(applyButtonLabel("WORKSPACE", 4), "Criar espaço com 4 pastas");
+  });
+});
+
+describe("findResumableSession (espaço)", () => {
+  const mk = (over: Partial<ImmersionSummary>): ImmersionSummary => ({
+    id: "s",
+    target: "WORKSPACE",
+    workspaceId: null,
+    parentFolderId: null,
+    status: "PROPOSED",
+    readyToPropose: false,
+    lastActivityAt: "2026-01-01T00:00:00Z",
+    expiresAt: "2026-02-01T00:00:00Z",
+    ...over,
+  });
+  const where = { target: "WORKSPACE" as const, workspaceId: null, parentFolderId: null };
+  it("casa sessão com workspaceId preenchido", () => {
+    assert.equal(findResumableSession([mk({ workspaceId: "w1" })], where)?.id, "s");
+  });
+  it("sessão de pasta não casa", () => {
+    assert.equal(findResumableSession([mk({ target: "FOLDER", workspaceId: "w1" })], where), null);
+  });
+  it("ignora APPLIED", () => {
+    assert.equal(findResumableSession([mk({ status: "APPLIED" })], where), null);
+  });
+});
+
+describe("painsAddressed com pasta de espaço", () => {
+  it("aceita só addressesPains", () => {
+    assert.deepEqual(
+      painsAddressed({ addressesPains: [1] }, { ...brief(), pains: ["a", "b"] }),
+      ["b"],
     );
   });
 });

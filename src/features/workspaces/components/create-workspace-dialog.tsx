@@ -18,6 +18,9 @@ import {
   type CreationStep,
 } from "@/features/creation/lib/creation-methods";
 import { ImmersionStep } from "@/features/immersions/components/immersion-step";
+import { ResumeImmersionBanner } from "@/features/immersions/components/resume-immersion-banner";
+import { useActiveImmersionsQuery } from "@/features/immersions/hooks/use-immersions";
+import { findResumableSession } from "@/features/immersions/lib/immersion-flow";
 import { useFinishWorkspaceCreation } from "@/features/workspaces/components/create-workspace/use-finish-workspace-creation";
 import { WorkspaceFromBlueprintStep } from "@/features/workspaces/components/create-workspace/workspace-from-blueprint-step";
 import { WorkspaceFromScratchStep } from "@/features/workspaces/components/create-workspace/workspace-from-scratch-step";
@@ -54,6 +57,21 @@ function CreateWorkspaceDialogContent({
   const [start] = React.useState<CreationStep>(() => resolveStartStep(cards, initialMethod));
   const [step, setStep] = React.useState<CreationStep>(start);
   const fromPicker = start === "pick";
+  // Set together with `step` so ImmersionStep sees it at mount (read once).
+  const [resumeSessionId, setResumeSessionId] = React.useState<string | null>(null);
+  // Flag off gets no immersion card, hence no query.
+  const immersionAvailable = cards.some((card) => card.method === "immersion" && !card.disabled);
+  const activeQuery = useActiveImmersionsQuery({ enabled: immersionAvailable });
+  // Any active WORKSPACE session: after a failed apply it already holds the
+  // empty workspace, so `findResumableSession` ignores `workspaceId` here.
+  const resumable =
+    immersionAvailable && activeQuery.data
+      ? findResumableSession(activeQuery.data, {
+          target: "WORKSPACE",
+          workspaceId: null,
+          parentFolderId: null,
+        })
+      : null;
   // Reported by the current step: a non-idempotent call is running.
   const [busy, setBusy] = React.useState(false);
 
@@ -77,6 +95,12 @@ function CreateWorkspaceDialogContent({
           "flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0",
           creationDialogWidth(step)
         )}
+        onEscapeKeyDown={(event) => {
+          // Radix listens for Esc on the document in the capture phase, before
+          // the field's own handler: an inline rename takes Esc to cancel.
+          const target = event.target as HTMLElement | null;
+          if (target?.closest?.("[data-inline-edit]")) event.preventDefault();
+        }}
       >
         <DialogHeader className="border-b px-6 pt-6 pb-4">
           <DialogTitle className="text-lg">{header.title}</DialogTitle>
@@ -89,6 +113,22 @@ function CreateWorkspaceDialogContent({
             workspaceId={null}
             cards={cards}
             canBuyTopUp={canBuyTopUp}
+            banner={
+              resumable ? (
+                <ResumeImmersionBanner
+                  session={resumable}
+                  onContinue={() => {
+                    setResumeSessionId(resumable.id);
+                    setStep("immersion");
+                  }}
+                  onDiscarded={() => {
+                    // A discarded session must not be resumed by the AI card later.
+                    setResumeSessionId(null);
+                    void activeQuery.refetch();
+                  }}
+                />
+              ) : null
+            }
             onContinue={setStep}
             onCancel={close}
           />
@@ -104,6 +144,8 @@ function CreateWorkspaceDialogContent({
             onBack={backToPicker}
             onBusyChange={setBusy}
             onClose={close}
+            canBuyTopUp={canBuyTopUp}
+            resumeSessionId={resumeSessionId}
             onUseTemplate={() => setStep("template")}
             onStartFromScratch={() => setStep("scratch")}
             onFinished={({ workspaceId }) => void finish(workspaceId, "/folders")}

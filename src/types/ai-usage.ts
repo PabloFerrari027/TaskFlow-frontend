@@ -3,7 +3,17 @@ import type { PaginationMeta, PaginationParams } from "@/types/common";
 // Mirrors API.md § 24. Note the paginated list is `items` (not `data` like
 // PaginatedResult) because the response also carries `summary`/`byFeature`.
 
-export const AI_USAGE_FEATURES = ["assistant-chat", "content-safety", "analytics-query"] as const;
+// Mirrors the backend list in ai-usage.dto.ts (`AiUsageRecordFeature`).
+export const AI_USAGE_FEATURES = [
+  "assistant-chat",
+  "content-safety",
+  "analytics-query",
+  "template-generation",
+  "immersion-interview",
+  "immersion-brief",
+  "immersion-proposal",
+  "speech-to-text",
+] as const;
 export type AiUsageFeature = (typeof AI_USAGE_FEATURES)[number];
 
 export type AiUsageOperation = "converse" | "generateStructured";
