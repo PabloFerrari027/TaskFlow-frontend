@@ -24,8 +24,10 @@ import {
 } from "@/features/immersions/hooks/use-immersions";
 import {
   fallbackFor,
+  interviewRoundKey,
   screenForSession,
 } from "@/features/immersions/lib/immersion-flow";
+import { clearEditedProposals } from "@/features/immersions/lib/proposal-storage";
 import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/errors";
 
 export interface ImmersionStepProps extends CreationStepProps {
@@ -71,9 +73,14 @@ function FolderImmersion({
   const [sessionId, setSessionId] = React.useState<string | null>(
     resumeSessionId,
   );
-  // The override only applies to the status it was set on.
+  // The override only applies to the interview round it was set in
+  // (`interviewRoundKey`: status + proposalCount + maxUserTurns). A proposal
+  // or a reopen starts a new round, so an old "Já contei o suficiente" never
+  // comes back after a PROPOSED -> INTERVIEWING round trip; the screen of a
+  // new round is set explicitly (reopen -> confirmation) or derived from
+  // `readyToPropose`.
   const [overrideState, setOverrideState] = React.useState<{
-    status: string;
+    round: string;
     value: Override;
   } | null>(null);
   const [fallback, setFallback] = React.useState<
@@ -98,7 +105,7 @@ function FolderImmersion({
     query.isError && getErrorCode(query.error) === "IMMERSION_NOT_FOUND";
 
   const override =
-    session && overrideState && overrideState.status === session.status
+    session && overrideState && overrideState.round === interviewRoundKey(session)
       ? overrideState.value
       : null;
   const screen = session ? screenForSession(session, override) : null;
@@ -176,12 +183,29 @@ function FolderImmersion({
     setSessionId(null);
   }
 
-  function requestProposalNow() {
+  // `toastErrors`: the failed screen has no inline error slot (the
+  // confirmation screen shows `requestProposal.error` itself).
+  function requestProposalNow(toastErrors = false) {
     requestProposal.mutate(undefined, {
       onError: (error) => {
         const kind = fallbackFor(getErrorCode(error));
         if (kind) setFallback(kind);
+        else if (toastErrors) toast.error(getErrorMessage(error));
       },
+    });
+  }
+
+  // "Corrigir entendimento" (PROPOSED): the server grants +2 answers and goes
+  // back to INTERVIEWING; per spec §4.5 item 5 the person lands on the
+  // confirmation (step 3). Local edits are dropped only once it succeeded; a
+  // 409/404 also refetches the session (see `useReopenImmersion`).
+  function reopenInterview() {
+    reopen.mutate(undefined, {
+      onSuccess: (reopened) => {
+        clearEditedProposals(reopened.id);
+        setOverrideState({ round: interviewRoundKey(reopened), value: "understanding" });
+      },
+      onError: (error) => toast.error(getErrorMessage(error)),
     });
   }
 
@@ -273,7 +297,7 @@ function FolderImmersion({
           session={session}
           onBack={onBack}
           onFinish={() =>
-            setOverrideState({ status: session.status, value: "understanding" })
+            setOverrideState({ round: interviewRoundKey(session), value: "understanding" })
           }
           onRestart={() => remove.mutate(session.id, { onSuccess: startOver })}
           onFallback={handleFallback}
@@ -286,10 +310,15 @@ function FolderImmersion({
           {quotaNotice}
         <ImmersionUnderstanding
           session={session}
-          onConfirm={requestProposalNow}
+          onConfirm={() => requestProposalNow()}
           isConfirming={requestProposal.isPending}
+          // Back to the chat. Reopen (+2 answers) only works from
+          // PROPOSED/FAILED, so it is never called here: at the turn limit the
+          // chat shows the limit message, "Já contei o suficiente" stays
+          // enabled (`canFinishInterview`) to come back, and "Editar resumo"
+          // on this card is the way to fix the understanding.
           onCorrect={() =>
-            setOverrideState({ status: session.status, value: "chat" })
+            setOverrideState({ round: interviewRoundKey(session), value: "chat" })
           }
           confirmError={requestProposal.error}
         />
@@ -303,8 +332,11 @@ function FolderImmersion({
         <ImmersionReview
           key={`${session.id}:${session.proposalVersion}`}
           session={session}
+          // 202 and 409 both refetch the session in `useApplyImmersion`; the
+          // screen then follows its status (progress, new review, expired).
           onApplied={() => undefined}
-          onCorrect={() => reopen.mutate()}
+          onCorrect={reopenInterview}
+          correcting={reopen.isPending}
           onUseTemplate={onUseTemplate}
           onBack={onBack}
           onBusyChange={setApplyPending}
@@ -316,7 +348,7 @@ function FolderImmersion({
           kind="failed"
           session={session}
           {...fallbackProps}
-          onRetryProposal={requestProposalNow}
+          onRetryProposal={() => requestProposalNow(true)}
           onShowSimilar={onUseTemplate}
         />
       );

@@ -22,7 +22,6 @@ import { SimilarTemplates } from "@/features/immersions/components/similar-templ
 import { useApplyImmersion } from "@/features/immersions/hooks/use-immersions";
 import { painsAddressed } from "@/features/immersions/lib/immersion-flow";
 import {
-  clearEditedProposals,
   loadEditedProposal,
   saveEditedProposal,
 } from "@/features/immersions/lib/proposal-storage";
@@ -34,7 +33,10 @@ const NAME_MAX = 100;
 export interface ImmersionReviewProps {
   session: Immersion;
   onApplied: () => void;
+  /** Reopens the interview; the parent drops the local edits once it succeeds. */
   onCorrect: () => void;
+  /** The reopen requested by `onCorrect` is running. */
+  correcting?: boolean;
   onUseTemplate: () => void;
   onBusyChange: (busy: boolean) => void;
   onBack?: () => void;
@@ -44,6 +46,7 @@ export function ImmersionReview({
   session,
   onApplied,
   onCorrect,
+  correcting = false,
   onUseTemplate,
   onBusyChange,
   onBack,
@@ -94,7 +97,8 @@ export function ImmersionReview({
       {
         onSuccess: onApplied,
         onError: (error) => {
-          // Already applying: just follow the progress.
+          // Already applying / stale: the hook refetches the session, and the
+          // parent follows its real status (progress, new review, expired).
           if (getErrorCode(error) === "IMMERSION_INVALID_STATE") onApplied();
           else toast.error(getErrorMessage(error));
         },
@@ -103,7 +107,6 @@ export function ImmersionReview({
   }
 
   function handleCorrect() {
-    clearEditedProposals(session.id);
     setConfirmingCorrect(false);
     onCorrect();
   }
@@ -166,10 +169,16 @@ export function ImmersionReview({
             Voltar
           </Button>
         ) : null}
-        <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmingCorrect(true)}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending || correcting}
+          loading={correcting}
+          onClick={() => setConfirmingCorrect(true)}
+        >
           Corrigir entendimento
         </Button>
-        <Button type="button" onClick={handleCreate} disabled={!nameValid || pending} loading={pending}>
+        <Button type="button" onClick={handleCreate} disabled={!nameValid || pending || correcting} loading={pending}>
           {previousFailure ? "Tentar criar de novo" : "Criar pasta"}
         </Button>
       </DialogFooter>
