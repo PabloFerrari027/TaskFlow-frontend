@@ -371,6 +371,7 @@ function TargetImmersion({
           session={session}
           onConfirm={() => requestProposalNow()}
           isConfirming={requestProposal.isPending}
+          isCorrecting={reopen.isPending}
           // At the answer cap "Corrigir" reopens the session (+2 answers) and
           // lands on the chat; below it, it only goes back to the chat.
           onCorrect={correctFromUnderstanding}

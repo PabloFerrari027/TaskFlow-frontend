@@ -15,6 +15,8 @@ export interface ImmersionUnderstandingProps {
   session: Immersion;
   onConfirm: () => void;
   isConfirming: boolean;
+  // The reopen behind "Corrigir" is running.
+  isCorrecting?: boolean;
   onCorrect: () => void;
   // Error of the proposal request, owned by the parent.
   confirmError?: unknown;
@@ -24,6 +26,7 @@ export function ImmersionUnderstanding({
   session,
   onConfirm,
   isConfirming,
+  isCorrecting = false,
   onCorrect,
   confirmError,
 }: ImmersionUnderstandingProps): React.JSX.Element {
@@ -120,14 +123,14 @@ export function ImmersionUnderstanding({
             Editar resumo
           </Button>
         ) : null}
-        <Button type="button" variant="outline" disabled={isConfirming} onClick={onCorrect}>
+        <Button type="button" variant="outline" disabled={isConfirming || isCorrecting} onClick={onCorrect}>
           Corrigir
         </Button>
         {limitReached ? null : (
           <Button
             type="button"
             onClick={onConfirm}
-            disabled={isConfirming || editing}
+            disabled={isConfirming || isCorrecting || editing}
             loading={isConfirming}
           >
             Está certo, montar proposta
