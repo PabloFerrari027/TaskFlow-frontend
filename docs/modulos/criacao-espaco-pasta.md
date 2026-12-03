@@ -179,7 +179,7 @@ interface ImmersionStepProps extends CreationStepProps {
 }
 ```
 
-Ao terminar, `onFinished` leva o usuário à estrutura criada: espaço vai para `/folders` (via `useFinishWorkspaceCreation`, que troca o espaço atual); pasta fecha o diálogo e vai para `/folders/{folderId}/items`. O placeholder nunca chama a API nem `onBusyChange(true)`. O `CreationMethodPicker` já tem o slot `banner` para a faixa "você tem uma conversa com a IA em andamento" da F4a.
+Ao terminar, `onFinished` leva o usuário à estrutura criada: espaço vai para `/folders` (via `useFinishWorkspaceCreation`, que troca o espaço atual); pasta fecha o diálogo e vai para `/folders/{folderId}/items`. A imersão com IA roda para espaço e pasta (atualização de 2026-12-03); o antigo placeholder foi removido. O `CreationMethodPicker` já tem o slot `banner` para a faixa "você tem uma conversa com a IA em andamento" da F4a.
 
 **Cota esgotada é responsabilidade do `ImmersionStep` da F4a.** O cartão 3 só fica desabilitado quando a cota já está no cache. Com `initialMethod="immersion"` (botão da home) e a cota ainda fora do cache, `resolveStartStep` abre o passo da IA mesmo que a cota esteja esgotada. A F4a precisa tratar por conta própria o 429 do backend (cota esgotada) ao iniciar a conversa, com a mensagem e o link de recarga quando houver, e oferecer "Usar um modelo" e "Começar do zero".
 
