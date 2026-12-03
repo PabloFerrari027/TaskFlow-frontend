@@ -1,6 +1,6 @@
 # Módulo criação de espaço e de pasta (frontend)
 
-Estado atual das fases F1 (a **etapa 0**) e F4a (a **imersão com IA para pasta**, abaixo). A F1 cobre a **etapa 0** ("Como você quer começar?") dos diálogos de novo espaço e de nova pasta. Spec: `criacao-workspace-pasta-opcoes.md` §4–5 (decisões D19 e D20), na spec do workspace de orquestração (fora deste repo). Não há endpoint novo além de **ler** `GET /features/me`: "do zero" e "modelo" fazem as mesmas chamadas de antes.
+Estado atual das fases F1 (a **etapa 0**), F4a (a **imersão com IA para pasta**) e F4b (a **imersão com IA para espaço**), abaixo. A F1 cobre a **etapa 0** ("Como você quer começar?") dos diálogos de novo espaço e de nova pasta. Spec: `criacao-workspace-pasta-opcoes.md` §4–5 (decisões D19 e D20), na spec do workspace de orquestração (fora deste repo). Não há endpoint novo além de **ler** `GET /features/me`: "do zero" e "modelo" fazem as mesmas chamadas de antes.
 
 ## O que o usuário vê
 
@@ -15,7 +15,7 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 - Título da etapa 0: `Novo espaço`, `Nova pasta` ou `Nova subpasta em “{pai}”`. Descrição: `Como você quer começar?`.
 - Cota de IA esgotada: o cartão 3 fica visível e desabilitado, com o motivo "Seu limite de IA deste período acabou". Só se `quota.topUp.purchasable`, aparece o link "Comprar créditos" (`/settings/billing#recarga`), que fecha o diálogo ao navegar.
 - A última escolha fica em `localStorage` e só **pré-seleciona** o cartão (se ainda estiver habilitado; senão, "Começar do zero").
-- Passo da IA: para **pasta**, é a imersão completa (seção "Imersão com IA para pasta (F4a)"). Para **espaço**, continua um **placeholder** ("A conversa com a IA chega em breve…") com os atalhos "Começar do zero" e "Usar um modelo" (F4b).
+- Passo da IA: é a imersão completa, tanto para **pasta** (seção "Imersão com IA para pasta (F4a)") quanto para **espaço** (seção "Imersão com IA para espaço (F4b)").
 - Passo "Usar um modelo": se o catálogo falha, aparece o `ErrorState` ("Não foi possível carregar os modelos", com "Tentar novamente", que refaz só a consulta que falhou); se vem vazio, aparece o `EmptyState` "Nenhum modelo disponível agora." com "Voltar" (quando o passo veio da etapa 0; sempre há "Cancelar"). Os passos leem o estado das mesmas consultas da galeria (mesma `queryKey`), sem request extra.
 - Busca de modelo da pasta ("Buscar modelo"): uma busca concluída sem resultado mostra "Nenhum modelo encontrado para “{termo}”." acima da lista padrão.
 - Nome preenchido pelo modelo: escolher um modelo preenche o nome se ele está vazio ou ainda é o último nome preenchido automaticamente (`shouldAutofillName`). Escolher A, "Trocar modelo" e escolher B deixa o nome de B; um nome editado pelo usuário é mantido.
@@ -32,7 +32,7 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 | `features/creation/hooks/use-template-count.ts` | N do cartão "modelo" (`null` enquanto carrega ou em erro); só monta na etapa 0 |
 | `features/creation/components/creation-method-picker.tsx` | Etapa 0 (cartões, "Continuar", "Cancelar", "Comprar créditos") |
 | `features/creation/components/creation-step-props.ts` | Contrato `CreationStepProps` dos passos |
-| `features/immersions/components/immersion-step.tsx` | `ImmersionStepProps`; para pasta, orquestra as telas da imersão; para espaço, o placeholder (F4b) |
+| `features/immersions/components/immersion-step.tsx` | `ImmersionStepProps`; para pasta, orquestra as telas da imersão; para espaço, também; a revisão do espaço é `workspace-immersion-review.tsx` |
 | `features/feature-flags/` | `featureFlagsService.getMine` e `useMyFeaturesQuery` (`GET /features/me`), `src/types/feature-flag.ts` |
 | `lib/permissions.ts` | `canStartFolderImmersion` (= `canInstantiateFolderTemplate`) |
 | `features/plans/lib/ai-quota.ts` | `isAiQuotaExhausted` (janela limitante em 100% e sem recarga ativa; sem dados = não esgotada) |
@@ -86,7 +86,7 @@ Só a home ("Montar com a IA") e `template-primary-action` passam `initialMethod
 
 ## Imersão com IA para pasta (F4a)
 
-Spec: `criacao-workspace-pasta-opcoes.md` §4.5 e §7.3. Só vale para o alvo **pasta** (`target="folder"` com `workspaceId`); o alvo espaço segue no placeholder até a F4b. Backend: `/immersions` (serviço em `features/immersions/api/immersions-service.ts`, chaves em `queryKeys.immersions`).
+Spec: `criacao-workspace-pasta-opcoes.md` §4.5 e §7.3. Esta seção descreve o alvo **pasta** (`target="folder"` com `workspaceId`); a conversa, a confirmação, os fallbacks e a faixa são compartilhados com o espaço (seção seguinte). Backend: `/immersions` (serviço em `features/immersions/api/immersions-service.ts`, chaves em `queryKeys.immersions`).
 
 ### Telas por status
 
@@ -119,19 +119,39 @@ Spec: `criacao-workspace-pasta-opcoes.md` §4.5 e §7.3. Só vale para o alvo **
 - **Travamento do diálogo:** o passo reporta `onBusyChange(true)` só enquanto o "Criar pasta" está pendente na revisão e durante `APPLYING`. Conversa, confirmação, proposta e descarte não travam o diálogo.
 - **Privacidade:** a página `/privacy` (`app/privacy/content.ts`) foi corrigida: o chat do assistente **é** salvo (uma conversa por pessoa; `DELETE` a apaga) e ganhou o texto de retenção da imersão.
 
-### Fica para a F4b
+## Imersão com IA para espaço (F4b)
 
-- Imersão com **alvo espaço** (o passo continua um placeholder).
+Mesmo `ImmersionStep` e mesmas telas por status; o orquestrador (`TargetImmersion`) atende os dois alvos por um `spec` (`FOLDER` ou `WORKSPACE`). A sessão nasce com `{ target: "WORKSPACE", acceptNotice: true }` (sem `workspaceId`). O que muda para o espaço:
+
+- **Revisão** (`workspace-immersion-review.tsx`, `PROPOSED`): campo "Nome do espaço" (2 a 100 caracteres; o botão de criar fica desabilitado se inválido), "Guia de boas-vindas" (título e descrição, só leitura), chave "Incluir itens de exemplo" (ligada por padrão) e **uma seção expansível por pasta** (a primeira abre aberta) com "Para que serve", "Responde a" (dores do resumo atendidas pela pasta) e o mesmo editor da estrutura da pasta. "Modelos parecidos" e "Corrigir entendimento" (com confirmação, `POST /reopen`) funcionam como na pasta.
+- **Edição da proposta** (`lib/workspace-proposal-edit.ts`, puro): renomear pasta (nome vazio, acima de 100 caracteres ou repetido, sem diferenciar maiúsculas, é ignorado), remover pasta (`canRemoveWorkspaceFolder`: não se remove a última; a tela mostra "O espaço precisa de pelo menos uma pasta.") e trocar o rascunho de uma pasta. Mesmo `sessionStorage` da pasta (`immersion:<id>:v<versão>`), com `kind` `WORKSPACE`. Na renomeação, Enter grava e Esc cancela sem fechar o diálogo (`data-inline-edit`, tratado também no `onEscapeKeyDown` do diálogo de espaço).
+- **Criar:** o botão diz "Criar espaço com {N} pasta(s)" (`applyButtonLabel`). O apply manda a proposta inteira editada, `proposalVersion`, `workspaceName`, `includeExampleItems` e `timezone`.
+- **Progresso:** em `PROPOSING`, "Desenhando o espaço…" até haver total, depois "Pasta {n} de {total}: {nome}" (`proposingLabel`, a partir de `progressFolderNames`). Em `APPLYING`: "Preparando…" sem `applicationId`, depois "Montando o espaço…" com a contagem da aplicação do blueprint (`useBlueprintApplicationQuery`). O polling de 1,5 s é o mesmo.
+- **Falha do apply e "Tentar criar de novo" (D11):** o espaço já pode ter sido criado vazio. A revisão mostra "Não foi possível montar o espaço. O espaço criado ficou vazio e será reaproveitado quando você tentar de novo." (mais o detalhe do `errorCode`, exceto o genérico `IMMERSION_APPLY_FAILED`) e o botão passa a "Tentar criar de novo". A nova tentativa **reutiliza** o espaço da sessão, em vez de criar outro.
+- **Fim:** toast "Espaço criado com {N} pasta(s) pronta(s)." (ou "Espaço criado."), invalidação feita pelo diálogo e `onFinished`, que troca o espaço atual e navega para `/folders` (`useFinishWorkspaceCreation`). Uma vez por sessão. O alvo do fim é `result.workspaceId` ou, na falta, `workspaceId` da sessão.
+- **Conflito `IMMERSION_ALREADY_ACTIVE`:** "Você já tem uma conversa com a IA em andamento para um novo espaço."
+- **Faixa "continuar a conversa" independente do `workspaceId`:** como uma sessão de espaço que falhou já tem o espaço vazio, `findResumableSession` casa **qualquer** sessão aberta do alvo `WORKSPACE`, sem comparar `workspaceId` nem pasta-mãe (para pasta continua comparando os dois). A faixa fica no slot `banner` da etapa 0 do diálogo de espaço; "Continuar" abre o passo da IA com `resumeSessionId`; "Descartar" esquece o `resumeSessionId`. A consulta de sessões ativas só roda se o cartão de IA está disponível (flag ligada e sem cota esgotada).
+- **Cota e saldo:** `canBuyTopUp` e `resumeSessionId` passam a ser repassados pelo diálogo de espaço; os fallbacks são os mesmos da pasta.
+- **Travamento do diálogo:** `onBusyChange(true)` enquanto o "Criar espaço" está pendente na revisão e durante `APPLYING`.
+
+### Rótulos de consumo de IA
+
+Em "Consumo de IA" (`features/assistant/components/ai-usage-history.tsx`), `AI_USAGE_FEATURES` (`types/ai-usage.ts`) tem 8 valores, com estes rótulos: `assistant-chat`, `content-safety` e `analytics-query` (já existentes), `template-generation` "Gerar modelo com IA", `immersion-interview` "Montar com a IA: conversa", `immersion-brief` "Montar com a IA: entendimento", `immersion-proposal` "Montar com a IA: proposta" e `speech-to-text` "Transcrição de áudio". O filtro "Origem da chamada" lista todos. A referência de API para desenvolvedores (`GET /ai-usage/me`, parâmetro `feature`) lista os mesmos 8 valores.
+
+### O que ainda não existe
+
+- Avaliação de qualidade das propostas (spec §7.4) e rollout gradual (§8.2): não há nada disso no front.
 - Migrar `assistant-service.ts`, que ainda tem o próprio leitor de SSE, para `postEventStream`.
 
-### Roteiro manual (spec §7.3), a rodar com a flag `immersions.folder` ligada
+### Roteiro manual (spec §7.3), a rodar com a flag `immersions.folder` (pasta) ou `immersions.workspace` (espaço) ligada, no diálogo correspondente
 
 - (d) Conversa: enviar respostas, ver o streaming, a cobertura e as respostas rápidas; chegar ao limite de turnos e ver o envio bloqueado.
 - (e) Entendimento: "Corrigir" (inclusive com o teto atingido) e "Está certo, montar proposta"; o progresso termina sozinho (polling). Na revisão, "Corrigir entendimento" volta à confirmação.
 - (f) Revisão: editar (renomear, mover, remover seção, subseção, status, campo, item), recarregar a aba e ver as edições; abrir outra aba e ver que não vazam.
-- (h) "Criar pasta": a pasta é criada e o diálogo navega para `/folders/{id}/items`.
+- (h) "Criar pasta": a pasta é criada e o diálogo navega para `/folders/{id}/items`. Para espaço: "Criar espaço com {N} pastas" mostra "Montando o espaço…", o espaço é criado com as pastas e o diálogo navega para `/folders` já no espaço novo; se a montagem falha, a revisão volta com o alerta e "Tentar criar de novo" reaproveita o espaço vazio.
+- (f, espaço) Revisão do espaço: renomear pasta (nome repetido é ignorado), remover pasta (a última não pode ser removida), editar a estrutura de uma pasta, recarregar a aba e ver as edições.
 - (i) Fallbacks: cota esgotada (com e sem recarga; "Usar um modelo"), IA sem saldo ("Usar um modelo", sem compra), proposta que falhou ("Tentar de novo", "Ver modelos parecidos", "Começar do zero") e sessão expirada ("Começar outra", "Começar do zero").
-- (j) Faixa: fechar o diálogo no meio da conversa, reabrir a etapa 0 e usar "Continuar"; descartar a sessão.
+- (j) Faixa: fechar o diálogo no meio da conversa, reabrir a etapa 0 e usar "Continuar"; descartar a sessão. Para espaço, também depois de uma montagem que falhou.
 - (k) Voltar, sessão 404 e erros de rede mostram mensagem e não deixam o diálogo travado; voltar durante o streaming e retomar a conversa mostra "Tentar de novo".
 - (l) 375 px sem rolagem horizontal em todas as telas.
 
@@ -169,8 +189,8 @@ Chave `taskflow:creation-method:<target>` (`workspace` ou `folder`), valor `scra
 
 ## Como testar
 
-- `npm run test:unit` (`node --test`, ADR 0002; Node >= 22.18, o `.nvmrc` fixa a 24): cobre as regras puras (`creation-methods.test.ts`), o nome automático (`autofill-name.test.ts`), a persistência (`last-creation-method.test.ts`) e `isAiQuotaExhausted` (`features/plans/lib/ai-quota.test.ts`). Também `immersion-flow.test.ts`, `skeleton-edit.test.ts` e `proposal-storage.test.ts` (imersão) e o do leitor de SSE. Componentes e hooks não têm teste automático.
-- Roteiro manual (flags `immersions`, `immersions.workspace` e `immersions.folder` ligadas e desligadas):
+- `npm run test:unit` (`node --test`, ADR 0002; Node >= 22.18, o `.nvmrc` fixa a 24): cobre as regras puras (`creation-methods.test.ts`), o nome automático (`autofill-name.test.ts`), a persistência (`last-creation-method.test.ts`) e `isAiQuotaExhausted` (`features/plans/lib/ai-quota.test.ts`). Também `immersion-flow.test.ts`, `skeleton-edit.test.ts`, `workspace-proposal-edit.test.ts` e `proposal-storage.test.ts` (imersão) e o do leitor de SSE. Componentes e hooks não têm teste automático.
+- Roteiro manual da etapa 0 (flags `immersions`, `immersions.workspace` e `immersions.folder` ligadas e desligadas):
   1. Espaço, flag ligada: 3 cartões; flag desligada: 2 cartões; "Continuar" abre o passo certo e "Voltar" retorna à etapa 0.
   2. Pasta como MEMBER: a etapa 0 é pulada e abre o "do zero". Como OWNER/ADMIN: 3 cartões.
   3. Cota esgotada: cartão 3 desabilitado com o motivo; "Comprar créditos" só se houver recarga disponível.
@@ -189,6 +209,6 @@ Chave `taskflow:creation-method:<target>` (`workspace` ou `folder`), valor `scra
 
 ## Limites
 
-- O passo da IA para **espaço** é um placeholder até a F4b. Para pasta, o editor local da proposta (ADR 0005, D20) existe e as edições só vão ao servidor no "Aplicar".
+- O editor local da proposta (ADR 0005, D20), de pasta e de espaço, guarda as edições no cliente; elas só vão ao servidor no "Criar pasta" / "Criar espaço".
 - Backend sem a F3a (sem as chaves `immersions*` em `GET /features/me`) equivale a flag desligada: o cartão 3 nunca aparece.
 - A contagem de modelos (N) depende de consultas ao catálogo; sem resposta, o cartão usa o texto genérico.
