@@ -81,7 +81,7 @@ export function useApplyWorkspaceBlueprintMutation() {
   });
 }
 
-function useBlueprintApplicationQuery(workspaceId: string | null, applicationId: string | null) {
+export function useBlueprintApplicationQuery(workspaceId: string | null, applicationId: string | null) {
   return useQuery({
     queryKey: queryKeys.workspaceBlueprints.application(applicationId ?? ""),
     queryFn: () => workspaceBlueprintsService.getApplication(workspaceId!, applicationId!),
