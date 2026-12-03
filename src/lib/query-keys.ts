@@ -319,4 +319,11 @@ export const queryKeys = {
     root: () => ["feature-flags"] as const,
     mine: (workspaceId: string | null) => ["feature-flags", "me", workspaceId] as const,
   },
+  // Guided AI sessions (API.md § 47) — the signed-in user's own.
+  immersions: {
+    all: ["immersions"] as const,
+    active: () => ["immersions", "active"] as const,
+    detail: (id: string) => ["immersions", "detail", id] as const,
+    similar: (id: string) => ["immersions", "similar", id] as const,
+  },
 } as const;

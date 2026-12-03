@@ -1,6 +1,6 @@
 # Módulo criação de espaço e de pasta (frontend)
 
-Estado atual da fase F1: a **etapa 0** ("Como você quer começar?") dos diálogos de novo espaço e de nova pasta. Spec: `criacao-workspace-pasta-opcoes.md` §4–5 (decisões D19 e D20), na spec do workspace de orquestração (fora deste repo). Não há endpoint novo além de **ler** `GET /features/me`: "do zero" e "modelo" fazem as mesmas chamadas de antes.
+Estado atual das fases F1 (a **etapa 0**) e F4a (a **imersão com IA para pasta**, abaixo). A F1 cobre a **etapa 0** ("Como você quer começar?") dos diálogos de novo espaço e de nova pasta. Spec: `criacao-workspace-pasta-opcoes.md` §4–5 (decisões D19 e D20), na spec do workspace de orquestração (fora deste repo). Não há endpoint novo além de **ler** `GET /features/me`: "do zero" e "modelo" fazem as mesmas chamadas de antes.
 
 ## O que o usuário vê
 
@@ -15,7 +15,7 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 - Título da etapa 0: `Novo espaço`, `Nova pasta` ou `Nova subpasta em “{pai}”`. Descrição: `Como você quer começar?`.
 - Cota de IA esgotada: o cartão 3 fica visível e desabilitado, com o motivo "Seu limite de IA deste período acabou". Só se `quota.topUp.purchasable`, aparece o link "Comprar créditos" (`/settings/billing#recarga`), que fecha o diálogo ao navegar.
 - A última escolha fica em `localStorage` e só **pré-seleciona** o cartão (se ainda estiver habilitado; senão, "Começar do zero").
-- Passo da IA: hoje é um **placeholder** ("A conversa com a IA chega em breve…") com os atalhos "Começar do zero" e "Usar um modelo". A F4a o substitui.
+- Passo da IA: para **pasta**, é a imersão completa (seção "Imersão com IA para pasta (F4a)"). Para **espaço**, continua um **placeholder** ("A conversa com a IA chega em breve…") com os atalhos "Começar do zero" e "Usar um modelo" (F4b).
 - Passo "Usar um modelo": se o catálogo falha, aparece o `ErrorState` ("Não foi possível carregar os modelos", com "Tentar novamente", que refaz só a consulta que falhou); se vem vazio, aparece o `EmptyState` "Nenhum modelo disponível agora." com "Voltar" (quando o passo veio da etapa 0; sempre há "Cancelar"). Os passos leem o estado das mesmas consultas da galeria (mesma `queryKey`), sem request extra.
 - Busca de modelo da pasta ("Buscar modelo"): uma busca concluída sem resultado mostra "Nenhum modelo encontrado para “{termo}”." acima da lista padrão.
 - Nome preenchido pelo modelo: escolher um modelo preenche o nome se ele está vazio ou ainda é o último nome preenchido automaticamente (`shouldAutofillName`). Escolher A, "Trocar modelo" e escolher B deixa o nome de B; um nome editado pelo usuário é mantido.
@@ -32,7 +32,7 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 | `features/creation/hooks/use-template-count.ts` | N do cartão "modelo" (`null` enquanto carrega ou em erro); só monta na etapa 0 |
 | `features/creation/components/creation-method-picker.tsx` | Etapa 0 (cartões, "Continuar", "Cancelar", "Comprar créditos") |
 | `features/creation/components/creation-step-props.ts` | Contrato `CreationStepProps` dos passos |
-| `features/immersions/components/immersion-step.tsx` | `ImmersionStepProps` e o placeholder do passo da IA |
+| `features/immersions/components/immersion-step.tsx` | `ImmersionStepProps`; para pasta, orquestra as telas da imersão; para espaço, o placeholder (F4b) |
 | `features/feature-flags/` | `featureFlagsService.getMine` e `useMyFeaturesQuery` (`GET /features/me`), `src/types/feature-flag.ts` |
 | `lib/permissions.ts` | `canStartFolderImmersion` (= `canInstantiateFolderTemplate`) |
 | `features/plans/lib/ai-quota.ts` | `isAiQuotaExhausted` (janela limitante em 100% e sem recarga ativa; sem dados = não esgotada) |
@@ -84,6 +84,57 @@ Comportamentos de reconciliação:
 
 Só a home ("Montar com a IA") e `template-primary-action` passam `initialMethod`.
 
+## Imersão com IA para pasta (F4a)
+
+Spec: `criacao-workspace-pasta-opcoes.md` §4.5 e §7.3. Só vale para o alvo **pasta** (`target="folder"` com `workspaceId`); o alvo espaço segue no placeholder até a F4b. Backend: `/immersions` (serviço em `features/immersions/api/immersions-service.ts`, chaves em `queryKeys.immersions`).
+
+### Telas por status
+
+`screenForSession` (`lib/immersion-flow.ts`, puro) escolhe a tela a partir do status da sessão:
+
+| Status | Tela |
+|---|---|
+| (sem sessão) | Introdução (`immersion-intro`): explica a conversa e inicia (`POST`). `409 IMMERSION_ALREADY_ACTIVE` mostra "Continuar a anterior" / "Descartar a anterior e começar outra"; `TOKEN_QUOTA_EXCEEDED` e `AI_INSUFFICIENT_CREDITS` levam ao fallback (ver abaixo); outros erros aparecem na própria introdução |
+| `INTERVIEWING` | Conversa (`immersion-chat`) com cobertura dos tópicos (`immersion-coverage`). Vai para a "Confirmação do entendimento" (`immersion-understanding`) quando `readyToPropose` ou por "Já contei o suficiente"; a confirmação tem "Editar resumo" (`PATCH /brief`), "Corrigir" (volta à conversa) e "Está certo, montar proposta" |
+| `PROPOSING` | Progresso "Desenhando as etapas…" (`immersion-progress`), com polling |
+| `PROPOSED` | Revisão (`immersion-review`): editor da estrutura, modelos parecidos (`similar-templates`), "Corrigir entendimento" (com confirmação) e "Criar pasta" ("Tentar criar de novo" após falha, com o alerta "Não foi possível criar a pasta. Nada foi criado.") |
+| `APPLYING` | Progresso: "Preparando…" sem `instantiationId`, depois `InstantiationProgress` "Criando pasta…"; polling |
+| `APPLIED` | Toast de sucesso, invalidação das pastas do espaço e `onFinished`, que fecha o diálogo e navega para `/folders/{id}/items` (uma vez por sessão) |
+| `FAILED` | "Não consegui montar a proposta." com "Tentar de novo" (nova proposta; só se `proposalCount < maxProposals` e `errorCode` não for `AI_INSUFFICIENT_CREDITS`), "Ver modelos parecidos" (galeria de modelos) e "Começar do zero" |
+| `EXPIRED` / `ABANDONED` | "Esta conversa expirou." com "Começar outra" (volta à introdução) e "Começar do zero" |
+
+- **Override de tela:** "Já contei o suficiente" e "Corrigir" escolhem entre conversa e confirmação enquanto a sessão está em `INTERVIEWING`. A escolha vale só na rodada em que foi feita (`interviewRoundKey`: status + `proposalCount` + `maxUserTurns`); pedir proposta ou reabrir começa outra rodada, então uma escolha antiga não reaparece.
+- **"Corrigir" na confirmação** só volta à conversa; nunca chama `reopen` (o backend só reabre de `PROPOSED`/`FAILED`). Com o teto de respostas atingido, a conversa mostra o limite, "Já contei o suficiente" continua habilitado para voltar, e "Editar resumo" é o caminho para corrigir o entendimento.
+- **"Corrigir entendimento" na revisão** chama `POST /reopen` (+2 respostas). No sucesso, apaga as edições locais da proposta e leva à confirmação (spec §4.5 item 5); no erro, mostra toast e mantém as edições.
+- **Polling de 1,5 s** (`useImmersionQuery`) só enquanto o status é `PROPOSING` ou `APPLYING`; nos demais, sem refetch automático.
+- **SSE na conversa:** cada resposta é um `POST` respondido em Server-Sent Events, lido por `postEventStream` (`lib/api/event-stream.ts`, leitor genérico: `parseSseChunk`, `:ping` ignorado, timeout ocioso de 60 s, falhas HTTP reconstruídas como `AxiosError` para `getErrorCode`/`getErrorMessage` funcionarem). A fala da pessoa aparece na hora e a resposta em streaming; ao terminar (ou falhar), a sessão é invalidada e buscada de novo (`GET`), sem regravar nada localmente. A rodada local é limpa se o streaming é abortado. A lista de mensagens tem `aria-live="polite"` e `aria-busy` durante o streaming, para o leitor de tela anunciar só a mensagem completa.
+- **Falhas da rodada** (`chatFailureAction`): erro de rede, `IMMERSION_REPLY_FAILED` e `INTERNAL_ERROR` mostram "Tive um problema para responder." + "Tentar de novo" (`messages/retry`); `IMMERSION_INVALID_STATE`/`IMMERSION_NOT_FOUND` recarregam a sessão; `TOKEN_QUOTA_EXCEEDED`/`AI_INSUFFICIENT_CREDITS` levam ao fallback; os demais códigos mostram a mensagem do erro.
+- **Resposta pendente:** se a última fala gravada é da pessoa e não há rodada em andamento (`isAwaitingReply`: stream abortado, aba fechada, sessão retomada), a conversa mostra o mesmo "Tentar de novo" e bloqueia o campo, as respostas rápidas e "Pular esta pergunta" (enviar daria `409`). Depois de `IMMERSION_RETRY_LIMIT_REACHED` o envio volta a ser liberado, como no contrato.
+- **Limites da conversa:** mensagem de até 2000 caracteres (contador a partir de 1800); `maxUserTurns` por sessão (`hasReachedTurnLimit`: ao chegar, o campo fica desabilitado com "Você chegou ao limite de respostas desta conversa."); `canFinishInterview` habilita "Já contei o suficiente" quando "Desafio" e "Objetivos" estão cobertos ou o limite foi atingido.
+- **Sessão que mudou de etapa:** `409 IMMERSION_INVALID_STATE` ou `404 IMMERSION_NOT_FOUND` em apply, proposta, reopen ou resumo invalidam o detalhe da sessão (`useReloadOnStaleSession`); a tela segue o status real (o 409 do apply leva ao progresso, a uma revisão nova ou à sessão expirada; o 404 volta à introdução).
+- **Edições da proposta no `sessionStorage`** (`lib/proposal-storage.ts`): chave `immersion:<id>:v<versão>`, por aba e por versão da proposta (edição salva para outra versão nunca é lida). Leitura valida o formato (`kind`, `draft`); tudo em try/catch. Nada do editor vai ao servidor até "Criar pasta", que manda a proposta inteira editada, `proposalVersion`, `folderName`, `includeExampleItems` e `timezone`.
+- **Editor da estrutura** (`lib/skeleton-edit.ts`, puro; `editable-structure-preview.tsx`): renomear, mover e remover seções, status, campos e itens, só no cliente. Regras de remoção: ao remover uma **subseção**, os itens dela vão para a seção pai; ao remover uma **seção raiz**, vão para a primeira raiz restante (decisão registrada, divergência do §4.5.1 da spec). Não se remove a última seção raiz nem o último status de uma etapa (`canRemoveSection`, `canRemoveStatus`). Na renomeação, Enter grava e Esc cancela sem fechar o diálogo (o campo tem `data-inline-edit`, e o `onEscapeKeyDown` do diálogo de pasta ignora o Esc vindo dele).
+- **Faixa "continuar a conversa"** (`resume-immersion-banner.tsx`): no slot `banner` do `CreationMethodPicker`, mostra a sessão ativa mais recente do mesmo alvo, espaço e pasta-mãe (`findResumableSession` sobre o `GET` de ativas, `staleTime` 0; só com o cartão de IA disponível). "Continuar" abre o passo da IA com `resumeSessionId`; "Descartar" pede confirmação ("Descartar a conversa?"), faz o `DELETE` e esquece o `resumeSessionId`.
+- **Fallbacks** (`immersion-fallback.tsx`, `fallbackFor`): cota esgotada (`TOKEN_QUOTA_EXCEEDED`) → "Seu limite de IA deste período acabou." + "Comprar créditos" (só com `canBuyTopUp`) + "Usar um modelo"; IA sem saldo (`AI_INSUFFICIENT_CREDITS`) → "A IA está indisponível agora." + "Usar um modelo", **nunca** com compra. O mesmo "IA indisponível" aparece quando a sessão não pode ser carregada (erro diferente de 404). Uma sessão em `INTERVIEWING` com `errorCode` de cota mantém a conversa e mostra o aviso de cota no topo.
+- **Travamento do diálogo:** o passo reporta `onBusyChange(true)` só enquanto o "Criar pasta" está pendente na revisão e durante `APPLYING`. Conversa, confirmação, proposta e descarte não travam o diálogo.
+- **Privacidade:** a página `/privacy` (`app/privacy/content.ts`) foi corrigida: o chat do assistente **é** salvo (uma conversa por pessoa; `DELETE` a apaga) e ganhou o texto de retenção da imersão.
+
+### Fica para a F4b
+
+- Imersão com **alvo espaço** (o passo continua um placeholder).
+- Migrar `assistant-service.ts`, que ainda tem o próprio leitor de SSE, para `postEventStream`.
+
+### Roteiro manual (spec §7.3), a rodar com a flag `immersions.folder` ligada
+
+- (d) Conversa: enviar respostas, ver o streaming, a cobertura e as respostas rápidas; chegar ao limite de turnos e ver o envio bloqueado.
+- (e) Entendimento: "Corrigir" (inclusive com o teto atingido) e "Está certo, montar proposta"; o progresso termina sozinho (polling). Na revisão, "Corrigir entendimento" volta à confirmação.
+- (f) Revisão: editar (renomear, mover, remover seção, subseção, status, campo, item), recarregar a aba e ver as edições; abrir outra aba e ver que não vazam.
+- (h) "Criar pasta": a pasta é criada e o diálogo navega para `/folders/{id}/items`.
+- (i) Fallbacks: cota esgotada (com e sem recarga; "Usar um modelo"), IA sem saldo ("Usar um modelo", sem compra), proposta que falhou ("Tentar de novo", "Ver modelos parecidos", "Começar do zero") e sessão expirada ("Começar outra", "Começar do zero").
+- (j) Faixa: fechar o diálogo no meio da conversa, reabrir a etapa 0 e usar "Continuar"; descartar a sessão.
+- (k) Voltar, sessão 404 e erros de rede mostram mensagem e não deixam o diálogo travado; voltar durante o streaming e retomar a conversa mostra "Tentar de novo".
+- (l) 375 px sem rolagem horizontal em todas as telas.
+
 ## Contratos para a F4a
 
 ```ts
@@ -95,7 +146,7 @@ interface CreationStepProps {
 }
 ```
 
-**`ImmersionStepProps` é a fronteira com a F4a** (`features/immersions/components/immersion-step.tsx`). A F4a substitui o componente mantendo nome, caminho e props:
+**`ImmersionStepProps` é a fronteira com a F4a** (`features/immersions/components/immersion-step.tsx`). A F4a substituiu o componente (para pasta) mantendo nome, caminho e props; `canBuyTopUp` e `resumeSessionId` são opcionais:
 
 ```ts
 interface ImmersionStepProps extends CreationStepProps {
@@ -118,7 +169,7 @@ Chave `taskflow:creation-method:<target>` (`workspace` ou `folder`), valor `scra
 
 ## Como testar
 
-- `npm run test:unit` (`node --test`, ADR 0002; Node >= 22.18, o `.nvmrc` fixa a 24): cobre as regras puras (`creation-methods.test.ts`), o nome automático (`autofill-name.test.ts`), a persistência (`last-creation-method.test.ts`) e `isAiQuotaExhausted` (`features/plans/lib/ai-quota.test.ts`). Componentes e hooks não têm teste automático.
+- `npm run test:unit` (`node --test`, ADR 0002; Node >= 22.18, o `.nvmrc` fixa a 24): cobre as regras puras (`creation-methods.test.ts`), o nome automático (`autofill-name.test.ts`), a persistência (`last-creation-method.test.ts`) e `isAiQuotaExhausted` (`features/plans/lib/ai-quota.test.ts`). Também `immersion-flow.test.ts`, `skeleton-edit.test.ts` e `proposal-storage.test.ts` (imersão) e o do leitor de SSE. Componentes e hooks não têm teste automático.
 - Roteiro manual (flags `immersions`, `immersions.workspace` e `immersions.folder` ligadas e desligadas):
   1. Espaço, flag ligada: 3 cartões; flag desligada: 2 cartões; "Continuar" abre o passo certo e "Voltar" retorna à etapa 0.
   2. Pasta como MEMBER: a etapa 0 é pulada e abre o "do zero". Como OWNER/ADMIN: 3 cartões.
@@ -138,6 +189,6 @@ Chave `taskflow:creation-method:<target>` (`workspace` ou `folder`), valor `scra
 
 ## Limites
 
-- O passo da IA é um placeholder até a F4a. O editor local da proposta (ADR 0005, D20) ainda não existe.
+- O passo da IA para **espaço** é um placeholder até a F4b. Para pasta, o editor local da proposta (ADR 0005, D20) existe e as edições só vão ao servidor no "Aplicar".
 - Backend sem a F3a (sem as chaves `immersions*` em `GET /features/me`) equivale a flag desligada: o cartão 3 nunca aparece.
 - A contagem de modelos (N) depende de consultas ao catálogo; sem resposta, o cartão usa o texto genérico.

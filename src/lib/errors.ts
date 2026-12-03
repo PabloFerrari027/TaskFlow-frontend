@@ -284,6 +284,34 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   INVALID_AI_TOP_UP_PACK: "Confira os dados do pacote: nome de 1 a 60 caracteres, créditos de 1 a 1.000.000 e preço de R$ 1,00 a R$ 100.000,00.",
   INVALID_AI_TOP_UP_GRANT: "Confira os dados da concessão de créditos.",
   BILLING_ACCOUNT_NOT_FOUND: "Você ainda não tem dados de cobrança. Assine um plano primeiro.",
+  IMMERSION_NOT_FOUND:
+    "Esta conversa com a IA não existe mais.",
+  IMMERSION_ALREADY_ACTIVE:
+    "Você já tem uma conversa com a IA em andamento aqui.",
+  IMMERSION_INVALID_STATE:
+    "A conversa mudou de etapa. Atualizamos a tela.",
+  IMMERSION_TURN_LIMIT_REACHED:
+    "Você chegou ao limite de respostas desta conversa.",
+  IMMERSION_RETRY_LIMIT_REACHED:
+    "Você chegou ao limite de novas tentativas desta conversa.",
+  IMMERSION_PROPOSAL_LIMIT_REACHED:
+    "Você chegou ao limite de propostas desta conversa.",
+  IMMERSION_INVALID_PROPOSAL:
+    "A proposta editada tem algum problema. Desfaça a última mudança e tente de novo.",
+  IMMERSION_NOTICE_REQUIRED:
+    "Confirme que leu o aviso para começar.",
+  IMMERSION_INVALID_TARGET:
+    "Não é possível montar com a IA aqui.",
+  IMMERSION_RATE_LIMIT_EXCEEDED:
+    "Você já começou várias conversas com a IA hoje. Tente de novo amanhã.",
+  IMMERSION_REPLY_FAILED:
+    "Tive um problema para responder.",
+  IMMERSION_PROPOSAL_FAILED:
+    "Não consegui montar a proposta.",
+  IMMERSION_STALE:
+    "A operação demorou demais e foi interrompida.",
+  IMMERSION_APPLY_FAILED:
+    "Não foi possível criar a pasta.",
   // Sent as the final `error` frame of the assistant's chat stream, whose
   // server-side messages are in English.
   REQUEST_TIMEOUT: "O assistente demorou demais para responder. Tente de novo.",
@@ -349,6 +377,18 @@ export function getServerErrorMessage(error: unknown): string | null {
 // /403 on this, so components don't reach for axios themselves.
 export function isForbiddenError(error: unknown): boolean {
   return axios.isAxiosError(error) && error.response?.status === 403;
+}
+
+// The `details` object some domain errors carry (ex.: `sessionId` of
+// IMMERSION_ALREADY_ACTIVE, `status` of IMMERSION_INVALID_STATE).
+export function getErrorDetails(error: unknown): Record<string, unknown> | null {
+  if (!axios.isAxiosError(error)) return null;
+  const data: unknown = error.response?.data;
+  if (typeof data !== "object" || data === null) return null;
+  const details = (data as { details?: unknown }).details;
+  return typeof details === "object" && details !== null && !Array.isArray(details)
+    ? (details as Record<string, unknown>)
+    : null;
 }
 
 export function getErrorCode(error: unknown): ErrorCode | null {
