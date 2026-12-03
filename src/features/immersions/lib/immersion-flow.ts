@@ -1,0 +1,149 @@
+import type {
+  FolderProposal,
+  Immersion,
+  ImmersionBrief,
+  ImmersionCoverage,
+  ImmersionSummary,
+  ImmersionTarget,
+} from "@/types/immersion";
+
+export type ImmersionScreen =
+  | "chat"
+  | "understanding"
+  | "proposing"
+  | "review"
+  | "applying"
+  | "applied"
+  | "failed"
+  | "expired";
+
+// The override only matters while interviewing; any other status wins.
+export function screenForSession(
+  session: Pick<Immersion, "status" | "readyToPropose">,
+  override: "chat" | "understanding" | null,
+): ImmersionScreen {
+  switch (session.status) {
+    case "INTERVIEWING":
+      return override ?? (session.readyToPropose ? "understanding" : "chat");
+    case "PROPOSING":
+      return "proposing";
+    case "PROPOSED":
+      return "review";
+    case "APPLYING":
+      return "applying";
+    case "APPLIED":
+      return "applied";
+    case "FAILED":
+      return "failed";
+    case "EXPIRED":
+    case "ABANDONED":
+      return "expired";
+  }
+}
+
+export const COVERAGE_TOPICS: readonly { key: keyof ImmersionCoverage; label: string }[] = [
+  { key: "pains", label: "Desafio" },
+  { key: "goals", label: "Objetivos" },
+  { key: "trackedInfo", label: "O que você acompanha" },
+  { key: "successMetrics", label: "Como medir" },
+  { key: "team", label: "Equipe" },
+  { key: "process", label: "Processo" },
+];
+
+type TurnState = Pick<Immersion, "coverage" | "userTurns" | "maxUserTurns">;
+
+export function hasReachedTurnLimit(s: Pick<Immersion, "userTurns" | "maxUserTurns">): boolean {
+  return s.userTurns >= s.maxUserTurns;
+}
+
+export function canFinishInterview(s: TurnState): boolean {
+  return (s.coverage.pains && s.coverage.goals) || hasReachedTurnLimit(s);
+}
+
+export function mainPainOf(brief: ImmersionBrief): string | null {
+  const i = brief.mainPainIndex;
+  if (i !== null && Number.isInteger(i) && i >= 0 && i < brief.pains.length) {
+    return brief.pains[i];
+  }
+  return brief.pains[0] ?? null;
+}
+
+export function understandingParts(brief: ImmersionBrief): {
+  summary: string;
+  mainPain: string | null;
+} {
+  return {
+    summary: brief.understandingSummary?.trim() || "o que conversamos",
+    mainPain: mainPainOf(brief),
+  };
+}
+
+export function painsAddressed(proposal: FolderProposal, brief: ImmersionBrief): string[] {
+  const seen = new Set<number>();
+  const out: string[] = [];
+  for (const i of proposal.addressesPains) {
+    if (!Number.isInteger(i) || i < 0 || i >= brief.pains.length || seen.has(i)) continue;
+    seen.add(i);
+    out.push(brief.pains[i]);
+  }
+  return out;
+}
+
+export type ImmersionFallback = "quota" | "unavailable" | null;
+
+export function fallbackFor(code: string | null): ImmersionFallback {
+  if (code === "TOKEN_QUOTA_EXCEEDED") return "quota";
+  if (code === "AI_INSUFFICIENT_CREDITS") return "unavailable";
+  return null;
+}
+
+export function failureActions(
+  s: Pick<Immersion, "proposalCount" | "maxProposals" | "errorCode">,
+): { retry: boolean; similar: true; scratch: true } {
+  return {
+    retry: s.proposalCount < s.maxProposals && s.errorCode !== "AI_INSUFFICIENT_CREDITS",
+    similar: true,
+    scratch: true,
+  };
+}
+
+// A null code means a network failure (no API error body).
+export function chatFailureAction(
+  code: string | null,
+): "retry" | "reload" | "fallback" | "message" {
+  switch (code) {
+    case null:
+    case "IMMERSION_REPLY_FAILED":
+    case "INTERNAL_ERROR":
+      return "retry";
+    case "IMMERSION_INVALID_STATE":
+    case "IMMERSION_NOT_FOUND":
+      return "reload";
+    case "TOKEN_QUOTA_EXCEEDED":
+    case "AI_INSUFFICIENT_CREDITS":
+      return "fallback";
+    default:
+      return "message";
+  }
+}
+
+const CLOSED_STATUSES = new Set(["APPLIED", "EXPIRED", "ABANDONED"]);
+
+export function findResumableSession(
+  list: ImmersionSummary[],
+  where: { target: ImmersionTarget; workspaceId: string | null; parentFolderId: string | null },
+): ImmersionSummary | null {
+  let best: ImmersionSummary | null = null;
+  for (const s of list) {
+    if (CLOSED_STATUSES.has(s.status)) continue;
+    if (
+      s.target !== where.target ||
+      s.workspaceId !== where.workspaceId ||
+      s.parentFolderId !== where.parentFolderId
+    ) {
+      continue;
+    }
+    if (!best || Date.parse(s.lastActivityAt) > Date.parse(best.lastActivityAt)) best = s;
+  }
+  return best;
+}
