@@ -50,6 +50,11 @@ const FEATURE_LABELS: Record<AiUsageFeature, string> = {
   "assistant-chat": "Assistente",
   "analytics-query": "Perguntas em dashboards",
   "content-safety": "Verificação de segurança",
+  "template-generation": "Gerar modelo com IA",
+  "immersion-interview": "Montar com a IA: conversa",
+  "immersion-brief": "Montar com a IA: entendimento",
+  "immersion-proposal": "Montar com a IA: proposta",
+  "speech-to-text": "Transcrição de áudio",
 };
 
 // Plain-language hints for the terms that aren't self-explanatory. `cached`
