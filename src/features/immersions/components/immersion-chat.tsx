@@ -153,6 +153,9 @@ export function ImmersionChat({
       <div
         ref={listRef}
         aria-live="polite"
+        // Screen readers hold the announcement until the reply is complete,
+        // instead of re-reading the bubble on every streamed delta.
+        aria-busy={isStreaming}
         className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4"
       >
         {session.messages.map((message) => (
