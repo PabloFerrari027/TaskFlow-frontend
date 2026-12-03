@@ -50,7 +50,6 @@ function CreateWorkspaceDialogContent({
   // Anyone can create a workspace: no workspace nor role applies yet.
   const { cards, canBuyTopUp } = useCreationMethods({
     target: "workspace",
-    workspaceId: null,
     role: undefined,
   });
   // Decided once, at opening: cards arriving later never skip step 0 midway.

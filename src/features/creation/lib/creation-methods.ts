@@ -12,7 +12,6 @@ export const AI_QUOTA_EXHAUSTED_REASON = "Seu limite de IA deste período acabou
 export interface CreationAvailability {
   canUseTemplate: boolean;
   canStartImmersion: boolean;
-  immersionEnabled: boolean;
   aiQuotaExhausted: boolean;
 }
 
@@ -22,14 +21,14 @@ export interface CreationMethodCard {
   disabledReason: string | null;
 }
 
-// "Scratch" is always offered; the others depend on permission and flags. An
+// "Scratch" is always offered; the others depend on permission. An
 // exhausted AI quota keeps the immersion card visible but disabled.
 export function resolveCreationCards(availability: CreationAvailability): CreationMethodCard[] {
   const cards: CreationMethodCard[] = [{ method: "scratch", disabled: false, disabledReason: null }];
   if (availability.canUseTemplate) {
     cards.push({ method: "template", disabled: false, disabledReason: null });
   }
-  if (availability.immersionEnabled && availability.canStartImmersion) {
+  if (availability.canStartImmersion) {
     cards.push(
       availability.aiQuotaExhausted
         ? { method: "immersion", disabled: true, disabledReason: AI_QUOTA_EXHAUSTED_REASON }
@@ -59,14 +58,6 @@ export function pickDefaultMethod(
 ): CreationMethod {
   const match = cards.find((card) => card.method === stored && !card.disabled);
   return match ? match.method : "scratch";
-}
-
-// A missing key (backend without the flag) or a failed query means "off".
-export function isImmersionEnabled(
-  features: Record<string, boolean> | undefined,
-  target: CreationTarget
-): boolean {
-  return features?.["immersions"] === true && features[`immersions.${target}`] === true;
 }
 
 function baseTitle(target: CreationTarget, parentName: string | null): string {

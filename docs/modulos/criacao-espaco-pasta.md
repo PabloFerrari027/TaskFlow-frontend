@@ -1,6 +1,6 @@
 # Módulo criação de espaço e de pasta (frontend)
 
-Estado atual das fases F1 (a **etapa 0**), F4a (a **imersão com IA para pasta**) e F4b (a **imersão com IA para espaço**), abaixo. A F1 cobre a **etapa 0** ("Como você quer começar?") dos diálogos de novo espaço e de nova pasta. Spec: `criacao-workspace-pasta-opcoes.md` §4–5 (decisões D19 e D20), na spec do workspace de orquestração (fora deste repo). Não há endpoint novo além de **ler** `GET /features/me`: "do zero" e "modelo" fazem as mesmas chamadas de antes.
+Estado atual das fases F1 (a **etapa 0**), F4a (a **imersão com IA para pasta**) e F4b (a **imersão com IA para espaço**), abaixo. A F1 cobre a **etapa 0** ("Como você quer começar?") dos diálogos de novo espaço e de nova pasta. Spec: `criacao-workspace-pasta-opcoes.md` §4–5 (decisões D19 e D20), na spec do workspace de orquestração (fora deste repo). Não há endpoint novo: "do zero" e "modelo" fazem as mesmas chamadas de antes.
 
 ## O que o usuário vê
 
@@ -25,15 +25,14 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 
 | Arquivo | Papel |
 |---|---|
-| `features/creation/lib/creation-methods.ts` | Regras puras: `resolveCreationCards`, `resolveStartStep`, `pickDefaultMethod`, `isImmersionEnabled`, textos de título/descrição/cartão e largura do diálogo. Sem imports de runtime (testado com `node --test`) |
+| `features/creation/lib/creation-methods.ts` | Regras puras: `resolveCreationCards`, `resolveStartStep`, `pickDefaultMethod`, textos de título/descrição/cartão e largura do diálogo. Sem imports de runtime (testado com `node --test`) |
 | `features/creation/lib/autofill-name.ts` | `shouldAutofillName`: decide se escolher um modelo pode sobrescrever o nome (testado com `node --test`) |
 | `features/creation/lib/last-creation-method.ts` | Lê e grava a última escolha no `localStorage`, tudo em try/catch |
-| `features/creation/hooks/use-creation-methods.ts` | Junta papel, flags e cota e devolve `{ cards, canBuyTopUp }` |
+| `features/creation/hooks/use-creation-methods.ts` | Junta papel e cota e devolve `{ cards, canBuyTopUp }` |
 | `features/creation/hooks/use-template-count.ts` | N do cartão "modelo" (`null` enquanto carrega ou em erro); só monta na etapa 0 |
 | `features/creation/components/creation-method-picker.tsx` | Etapa 0 (cartões, "Continuar", "Cancelar", "Comprar créditos") |
 | `features/creation/components/creation-step-props.ts` | Contrato `CreationStepProps` dos passos |
 | `features/immersions/components/immersion-step.tsx` | `ImmersionStepProps`; para pasta, orquestra as telas da imersão; para espaço, também; a revisão do espaço é `workspace-immersion-review.tsx` |
-| `features/feature-flags/` | `featureFlagsService.getMine` e `useMyFeaturesQuery` (`GET /features/me`), `src/types/feature-flag.ts` |
 | `lib/permissions.ts` | `canStartFolderImmersion` (= `canInstantiateFolderTemplate`) |
 | `features/plans/lib/ai-quota.ts` | `isAiQuotaExhausted` (janela limitante em 100% e sem recarga ativa; sem dados = não esgotada) |
 | `features/workspaces/components/create-workspace-dialog.tsx` | Diálogo de espaço com `step` local; passos em `create-workspace/workspace-from-scratch-step.tsx` e `workspace-from-blueprint-step.tsx`; `use-finish-workspace-creation.ts` |
@@ -50,16 +49,16 @@ Os passos "do zero" e "modelo" foram **movidos** dos diálogos antigos: chamadas
 | Pasta, "modelo" | `canInstantiateFolderTemplate` (OWNER/ADMIN) |
 | Pasta, "IA" | `canStartFolderImmersion` (= `canInstantiateFolderTemplate`) |
 | Sem permissão | O cartão **não aparece** (D19) |
-| Flag | Cartão 3 de espaço: `immersions` e `immersions.workspace` ligadas; de pasta: `immersions` e `immersions.folder`. Chave ausente, consulta pendente ou com erro = desligada |
-| Cota | `isAiQuotaExhausted` → cartão 3 visível e desabilitado. A cota só é consultada se a flag e a permissão permitem |
+| Flag | Nenhuma: as flags `immersions*` foram removidas (decisão de produto, 2026-12-03). O cartão 3 depende só da permissão e da cota; o fluxo não consulta mais `GET /features/me` |
+| Cota | `isAiQuotaExhausted` → cartão 3 visível e desabilitado. A cota só é consultada se a permissão permite |
 | Um só cartão habilitado | A etapa 0 é pulada e o diálogo abre no passo desse cartão (D19: MEMBER em pasta cai direto no "do zero") |
 | `initialMethod` habilitado | Abre direto no passo, sem etapa 0 e sem "Voltar" |
-| `initialMethod` indisponível | É ignorado (por exemplo `"immersion"` com a cota esgotada ou a flag desligada) |
+| `initialMethod` indisponível | É ignorado (por exemplo `"immersion"` com a cota esgotada ou sem permissão) |
 
 Comportamentos de reconciliação:
 
 - **O passo inicial é calculado uma vez, ao abrir** (`useState` com `resolveStartStep`). Cartões que chegam depois nunca pulam a etapa 0 no meio do uso. "Voltar" só existe quando o diálogo abriu na etapa 0.
-- **O seletor deriva a seleção a cada render.** A escolha explícita vale enquanto o cartão estiver habilitado; senão vale a última escolha guardada, senão "Começar do zero". Quando flags e cota chegam de forma assíncrona e mudam os cartões, a seleção se reconcilia sozinha. "Continuar" nunca envia um método desabilitado (fica desabilitado se não há seleção válida).
+- **O seletor deriva a seleção a cada render.** A escolha explícita vale enquanto o cartão estiver habilitado; senão vale a última escolha guardada, senão "Começar do zero". Quando a cota chega de forma assíncrona e mudam os cartões, a seleção se reconcilia sozinha. "Continuar" nunca envia um método desabilitado (fica desabilitado se não há seleção válida).
 - O diálogo só monta quando está aberto, então cada abertura recomeça do zero, e fechar desmonta o passo (o `onSuccess` de uma mutation em voo não roda mais). Por isso todo passo que faz uma chamada não idempotente reporta `onBusyChange(true)` enquanto ela roda, e o diálogo ignora o fechamento (Esc, clique fora, X) e os passos desabilitam "Cancelar" e "Voltar":
   - espaço, "do zero": do POST até a troca de espaço e a navegação;
   - espaço, "modelo": do POST do espaço até o fim da aplicação do modelo;
@@ -71,7 +70,7 @@ Comportamentos de reconciliação:
 | Onde | Diálogo | `initialMethod` |
 |---|---|---|
 | Home (sem espaço), "Criar espaço" | espaço | nenhum |
-| Home (sem espaço), "Montar com a IA" | espaço | `"immersion"` (a home só consulta `GET /features/me` no estado sem espaço; o botão só aparece com a consulta em `success` e `isImmersionEnabled(features, "workspace")`, o mesmo critério do diálogo) |
+| Home (sem espaço), "Montar com a IA" | espaço | `"immersion"` (o botão aparece sempre no estado sem espaço, sem consulta de flags) |
 | Home, "Nova pasta" | pasta | nenhum |
 | `/workspaces`, botão de criar | espaço | nenhum |
 | `/folders` (sem espaço), "Criar espaço" | espaço | nenhum |
@@ -130,7 +129,7 @@ Mesmo `ImmersionStep` e mesmas telas por status; o orquestrador (`TargetImmersio
 - **Falha do apply e "Tentar criar de novo" (D11):** o espaço já pode ter sido criado vazio. A revisão mostra "Não foi possível montar o espaço. O espaço criado ficou vazio e será reaproveitado quando você tentar de novo." (mais o detalhe do `errorCode`, exceto o genérico `IMMERSION_APPLY_FAILED`) e o botão passa a "Tentar criar de novo". A nova tentativa **reutiliza** o espaço da sessão, em vez de criar outro.
 - **Fim:** toast "Espaço criado com {N} pasta(s) pronta(s)." (ou "Espaço criado."), invalidação feita pelo diálogo e `onFinished`, que troca o espaço atual e navega para `/folders` (`useFinishWorkspaceCreation`). Uma vez por sessão. O alvo do fim é `result.workspaceId` ou, na falta, `workspaceId` da sessão.
 - **Conflito `IMMERSION_ALREADY_ACTIVE`:** "Você já tem uma conversa com a IA em andamento para um novo espaço."
-- **Faixa "continuar a conversa" independente do `workspaceId`:** como uma sessão de espaço que falhou já tem o espaço vazio, `findResumableSession` casa **qualquer** sessão aberta do alvo `WORKSPACE`, sem comparar `workspaceId` nem pasta-mãe (para pasta continua comparando os dois). A faixa fica no slot `banner` da etapa 0 do diálogo de espaço; "Continuar" abre o passo da IA com `resumeSessionId`; "Descartar" esquece o `resumeSessionId`. A consulta de sessões ativas só roda se o cartão de IA está disponível (flag ligada e sem cota esgotada).
+- **Faixa "continuar a conversa" independente do `workspaceId`:** como uma sessão de espaço que falhou já tem o espaço vazio, `findResumableSession` casa **qualquer** sessão aberta do alvo `WORKSPACE`, sem comparar `workspaceId` nem pasta-mãe (para pasta continua comparando os dois). A faixa fica no slot `banner` da etapa 0 do diálogo de espaço; "Continuar" abre o passo da IA com `resumeSessionId`; "Descartar" esquece o `resumeSessionId`. A consulta de sessões ativas só roda se o cartão de IA está disponível (com permissão e sem cota esgotada).
 - **Cota e saldo:** `canBuyTopUp` e `resumeSessionId` passam a ser repassados pelo diálogo de espaço; os fallbacks são os mesmos da pasta.
 - **Travamento do diálogo:** `onBusyChange(true)` enquanto o "Criar espaço" está pendente na revisão e durante `APPLYING`.
 
@@ -143,7 +142,7 @@ Em "Consumo de IA" (`features/assistant/components/ai-usage-history.tsx`), `AI_U
 - Avaliação de qualidade das propostas (spec §7.4) e rollout gradual (§8.2): não há nada disso no front.
 - Migrar `assistant-service.ts`, que ainda tem o próprio leitor de SSE, para `postEventStream`.
 
-### Roteiro manual (spec §7.3), a rodar com a flag `immersions.folder` (pasta) ou `immersions.workspace` (espaço) ligada, no diálogo correspondente
+### Roteiro manual (spec §7.3), a rodar no diálogo correspondente (pasta ou espaço)
 
 - (d) Conversa: enviar respostas, ver o streaming, a cobertura e as respostas rápidas; chegar ao limite de turnos e ver o envio bloqueado.
 - (e) Entendimento: "Corrigir" (inclusive com o teto atingido) e "Está certo, montar proposta"; o progresso termina sozinho (polling). Na revisão, "Corrigir entendimento" volta à confirmação.
@@ -190,12 +189,12 @@ Chave `taskflow:creation-method:<target>` (`workspace` ou `folder`), valor `scra
 ## Como testar
 
 - `npm run test:unit` (`node --test`, ADR 0002; Node >= 22.18, o `.nvmrc` fixa a 24): cobre as regras puras (`creation-methods.test.ts`), o nome automático (`autofill-name.test.ts`), a persistência (`last-creation-method.test.ts`) e `isAiQuotaExhausted` (`features/plans/lib/ai-quota.test.ts`). Também `immersion-flow.test.ts`, `skeleton-edit.test.ts`, `workspace-proposal-edit.test.ts` e `proposal-storage.test.ts` (imersão) e o do leitor de SSE. Componentes e hooks não têm teste automático.
-- Roteiro manual da etapa 0 (flags `immersions`, `immersions.workspace` e `immersions.folder` ligadas e desligadas):
-  1. Espaço, flag ligada: 3 cartões; flag desligada: 2 cartões; "Continuar" abre o passo certo e "Voltar" retorna à etapa 0.
+- Roteiro manual da etapa 0:
+  1. Espaço: 3 cartões; "Continuar" abre o passo certo e "Voltar" retorna à etapa 0.
   2. Pasta como MEMBER: a etapa 0 é pulada e abre o "do zero". Como OWNER/ADMIN: 3 cartões.
   3. Cota esgotada: cartão 3 desabilitado com o motivo; "Comprar créditos" só se houver recarga disponível.
   4. Reabrir o diálogo: o cartão da última escolha vem marcado.
-  5. Home sem espaço: "Montar com a IA" só depois das flags e abre direto no passo da IA, sem "Voltar".
+  5. Home sem espaço: "Montar com a IA" sempre visível e abre direto no passo da IA, sem "Voltar".
   6. Página de um modelo sem espaço: "Criar espaço" abre direto no "do zero".
   7. "Do zero" e "modelo" criam como antes (mesmos toasts e navegação). Durante a criação, Esc, clique fora, "Cancelar" e "Voltar" não fecham o diálogo.
   8. Passo de modelo com o catálogo fora do ar: `ErrorState` com "Tentar novamente"; com o catálogo vazio: "Nenhum modelo disponível agora." com "Voltar".
@@ -210,5 +209,5 @@ Chave `taskflow:creation-method:<target>` (`workspace` ou `folder`), valor `scra
 ## Limites
 
 - O editor local da proposta (ADR 0005, D20), de pasta e de espaço, guarda as edições no cliente; elas só vão ao servidor no "Criar pasta" / "Criar espaço".
-- Backend sem a F3a (sem as chaves `immersions*` em `GET /features/me`) equivale a flag desligada: o cartão 3 nunca aparece.
+- Sem flags: o cartão 3 e o botão da home aparecem sempre que a permissão permite; o backend continua validando cada chamada.
 - A contagem de modelos (N) depende de consultas ao catálogo; sem resposta, o cartão usa o texto genérico.
