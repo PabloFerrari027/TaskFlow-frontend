@@ -1,0 +1,212 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { immersionsService } from "@/features/immersions/api/immersions-service";
+import type { EventStreamFrame } from "@/lib/api/event-stream";
+import { queryKeys } from "@/lib/query-keys";
+import type {
+  ApplyImmersionInput,
+  Immersion,
+  ImmersionBriefFrame,
+  ImmersionTextFrame,
+  StartImmersionInput,
+} from "@/types/immersion";
+
+const POLLING_STATUSES = ["PROPOSING", "APPLYING"];
+
+export function useActiveImmersionsQuery(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: queryKeys.immersions.active(),
+    queryFn: () => immersionsService.listActive(),
+    // The list drives the resume banner; always re-check on mount.
+    staleTime: 0,
+    enabled: options?.enabled,
+  });
+}
+
+export function useImmersionQuery(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.immersions.detail(id ?? ""),
+    queryFn: () => immersionsService.get(id as string),
+    enabled: !!id,
+    // PROPOSING / APPLYING finish in the background; poll until they settle.
+    refetchInterval: (query) =>
+      query.state.data && POLLING_STATUSES.includes(query.state.data.status)
+        ? 1500
+        : false,
+  });
+}
+
+export function useSimilarTemplatesQuery(id: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.immersions.similar(id ?? ""),
+    queryFn: () => immersionsService.similarTemplates(id as string),
+    enabled: !!id && enabled,
+  });
+}
+
+// Mutations that return the updated session: write it to the cache and
+// refresh the active list. Errors are left to the caller to classify.
+function useSessionCache() {
+  const queryClient = useQueryClient();
+  return (session: Immersion) => {
+    queryClient.setQueryData(queryKeys.immersions.detail(session.id), session);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.immersions.active() });
+  };
+}
+
+export function useStartImmersion() {
+  const store = useSessionCache();
+  return useMutation({
+    mutationFn: (input: StartImmersionInput) => immersionsService.start(input),
+    onSuccess: store,
+  });
+}
+
+export function useUpdateImmersionBrief(id: string) {
+  const store = useSessionCache();
+  return useMutation({
+    mutationFn: (understandingSummary: string) =>
+      immersionsService.updateBrief(id, understandingSummary),
+    onSuccess: store,
+  });
+}
+
+export function useRequestImmersionProposal(id: string) {
+  const store = useSessionCache();
+  return useMutation({
+    mutationFn: () => immersionsService.requestProposal(id),
+    onSuccess: store,
+  });
+}
+
+export function useReopenImmersion(id: string) {
+  const store = useSessionCache();
+  return useMutation({
+    mutationFn: () => immersionsService.reopen(id),
+    onSuccess: store,
+  });
+}
+
+export function useApplyImmersion(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ApplyImmersionInput) => immersionsService.apply(id, input),
+    // Returns only { status: "APPLYING" }: refetch the session, which then polls.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.immersions.detail(id),
+      });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.immersions.active() });
+    },
+  });
+}
+
+export function useDeleteImmersion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => immersionsService.remove(id),
+    onSuccess: (_data, id) => {
+      queryClient.removeQueries({ queryKey: queryKeys.immersions.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.immersions.active() });
+    },
+  });
+}
+
+// One interview turn over SSE. The user's line is shown immediately; the
+// server persists it before streaming, so on failure we refetch the session
+// instead of rolling anything back.
+export function useImmersionTurn(id: string) {
+  const queryClient = useQueryClient();
+  const [pendingUserText, setPendingUserText] = useState<string | null>(null);
+  const [streamingText, setStreamingText] = useState("");
+  const [lastBrief, setLastBrief] = useState<ImmersionBriefFrame | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [error, setError] = useState<unknown | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const run = useCallback(
+    async (
+      start: (opts: {
+        onFrame: (frame: EventStreamFrame) => void;
+        signal: AbortSignal;
+      }) => Promise<unknown>
+    ) => {
+      controllerRef.current?.abort();
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      setError(null);
+      setStreamingText("");
+      setIsStreaming(true);
+      try {
+        await start({
+          signal: controller.signal,
+          onFrame: (frame) => {
+            if (controller.signal.aborted) return;
+            if (frame.type === "text") {
+              const { delta } = frame as unknown as ImmersionTextFrame;
+              setStreamingText((prev) => prev + delta);
+            } else if (frame.type === "brief") {
+              setLastBrief(frame as unknown as ImmersionBriefFrame);
+            }
+          },
+        });
+        if (controller.signal.aborted) return;
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.immersions.detail(id),
+        });
+        setPendingUserText(null);
+        setStreamingText("");
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setError(err);
+        setStreamingText("");
+        // The user's line was already saved server-side.
+        await queryClient
+          .invalidateQueries({ queryKey: queryKeys.immersions.detail(id) })
+          .catch(() => undefined);
+        if (!controller.signal.aborted) setPendingUserText(null);
+      } finally {
+        if (controllerRef.current === controller) {
+          controllerRef.current = null;
+          setIsStreaming(false);
+        }
+      }
+    },
+    [id, queryClient]
+  );
+
+  const send = useCallback(
+    (content: string) => {
+      setPendingUserText(content);
+      return run((opts) => immersionsService.streamMessage(id, content, opts));
+    },
+    [id, run]
+  );
+
+  const retry = useCallback(
+    () => run((opts) => immersionsService.retryMessage(id, opts)),
+    [id, run]
+  );
+
+  const abort = useCallback(() => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setIsStreaming(false);
+    setStreamingText("");
+  }, []);
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
+  return {
+    pendingUserText,
+    streamingText,
+    lastBrief,
+    isStreaming,
+    error,
+    send,
+    retry,
+    abort,
+  };
+}
