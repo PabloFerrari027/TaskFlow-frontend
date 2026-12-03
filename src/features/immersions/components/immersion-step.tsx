@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Loader2, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -25,7 +26,7 @@ import {
   fallbackFor,
   screenForSession,
 } from "@/features/immersions/lib/immersion-flow";
-import { getErrorCode, getErrorDetails } from "@/lib/errors";
+import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/errors";
 
 export interface ImmersionStepProps extends CreationStepProps {
   target: CreationTarget;
@@ -82,6 +83,7 @@ function FolderImmersion({
     string | null
   >(null);
   const [applyPending, setApplyPending] = React.useState(false);
+  const [startError, setStartError] = React.useState<string | null>(null);
 
   const query = useImmersionQuery(sessionId);
   const session = sessionId ? (query.data ?? null) : null;
@@ -101,9 +103,11 @@ function FolderImmersion({
       : null;
   const screen = session ? screenForSession(session, override) : null;
 
+  // `applyPending` only counts while the review that reported it is on screen.
+  const busy = screen === "applying" || (screen === "review" && applyPending);
   React.useEffect(() => {
-    onBusyChange(screen === "applying" || applyPending);
-  }, [screen, applyPending, onBusyChange]);
+    onBusyChange(busy);
+  }, [busy, onBusyChange]);
 
   // Leaving the confirmation screen clears its proposal-request error.
   const resetProposal = requestProposal.reset;
@@ -134,6 +138,7 @@ function FolderImmersion({
 
   function startSession() {
     setConflictSessionId(null);
+    setStartError(null);
     start.mutate(
       {
         target: "FOLDER",
@@ -155,6 +160,7 @@ function FolderImmersion({
           }
           const kind = fallbackFor(code);
           if (kind) setFallback(kind);
+          else setStartError(getErrorMessage(error));
         },
       },
     );
@@ -216,12 +222,13 @@ function FolderImmersion({
     );
   }
 
-  if (!sessionId) {
+  if (!sessionId || notFound) {
     return (
       <ImmersionIntro
         onStart={startSession}
         isStarting={start.isPending}
         onBack={onBack}
+        error={startError}
       />
     );
   }
@@ -240,23 +247,43 @@ function FolderImmersion({
     );
   }
 
+  // A quota errorCode on an interviewing session: the session continues.
+  const quotaNotice =
+    session.status === "INTERVIEWING" && fallbackFor(session.errorCode) === "quota" ? (
+      <div role="status" className="flex flex-wrap items-center gap-2 border-b bg-muted/50 px-6 py-3 text-sm">
+        <span className="mr-auto font-medium">Seu limite de IA deste período acabou.</span>
+        {canBuyTopUp ? (
+          <Button asChild size="sm" variant="outline">
+            <Link href="/settings/billing#recarga">Comprar créditos</Link>
+          </Button>
+        ) : null}
+        <Button type="button" size="sm" onClick={onUseTemplate}>
+          Usar um modelo
+        </Button>
+      </div>
+    ) : null;
+
   switch (screen) {
     case "chat":
       return (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {quotaNotice}
         <ImmersionChat
           key={session.id}
           session={session}
+          onBack={onBack}
           onFinish={() =>
             setOverrideState({ status: session.status, value: "understanding" })
           }
           onRestart={() => remove.mutate(session.id, { onSuccess: startOver })}
           onFallback={handleFallback}
         />
+        </div>
       );
     case "understanding":
-      return fallbackFor(session.errorCode) === "quota" ? (
-        <ImmersionFallback kind="quota" {...fallbackProps} />
-      ) : (
+      return (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {quotaNotice}
         <ImmersionUnderstanding
           session={session}
           onConfirm={requestProposalNow}
@@ -266,6 +293,7 @@ function FolderImmersion({
           }
           confirmError={requestProposal.error}
         />
+        </div>
       );
     case "proposing":
     case "applying":
@@ -278,6 +306,7 @@ function FolderImmersion({
           onApplied={() => undefined}
           onCorrect={() => reopen.mutate()}
           onUseTemplate={onUseTemplate}
+          onBack={onBack}
           onBusyChange={setApplyPending}
         />
       );

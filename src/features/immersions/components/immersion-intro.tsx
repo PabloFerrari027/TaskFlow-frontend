@@ -10,12 +10,15 @@ export interface ImmersionIntroProps {
   onStart: () => void;
   isStarting: boolean;
   onBack?: () => void;
+  /** Message of a failed start, shown inline. */
+  error?: string | null;
 }
 
 export function ImmersionIntro({
   onStart,
   isStarting,
   onBack,
+  error,
 }: ImmersionIntroProps): React.JSX.Element {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -44,6 +47,11 @@ export function ImmersionIntro({
             Saiba mais
           </Link>
         </p>
+        {error ? (
+          <p role="alert" className="max-w-md text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
       </div>
 
       <DialogFooter className="mx-0 mb-0 px-6 py-4">

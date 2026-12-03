@@ -39,6 +39,7 @@ export interface ImmersionChatProps {
   onFinish: () => void;
   onRestart: () => void;
   onFallback: (kind: "quota" | "unavailable") => void;
+  onBack?: () => void;
 }
 
 function Bubble({ role, children }: { role: "user" | "assistant"; children: React.ReactNode }) {
@@ -64,6 +65,7 @@ export function ImmersionChat({
   onFinish,
   onRestart,
   onFallback,
+  onBack,
 }: ImmersionChatProps): React.JSX.Element {
   const queryClient = useQueryClient();
   const turn = useImmersionTurn(session.id);
@@ -225,10 +227,15 @@ export function ImmersionChat({
       </div>
 
       <DialogFooter className="mx-0 mb-0 px-6 py-4">
+        {onBack ? (
+          <Button type="button" variant="ghost" className="sm:mr-auto" onClick={onBack}>
+            Voltar
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="ghost"
-          className="sm:mr-auto"
+          className={onBack ? undefined : "sm:mr-auto"}
           disabled={isStreaming}
           onClick={() => setRestartOpen(true)}
         >

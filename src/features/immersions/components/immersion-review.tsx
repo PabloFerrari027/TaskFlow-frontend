@@ -37,6 +37,7 @@ export interface ImmersionReviewProps {
   onCorrect: () => void;
   onUseTemplate: () => void;
   onBusyChange: (busy: boolean) => void;
+  onBack?: () => void;
 }
 
 export function ImmersionReview({
@@ -45,6 +46,7 @@ export function ImmersionReview({
   onCorrect,
   onUseTemplate,
   onBusyChange,
+  onBack,
 }: ImmersionReviewProps): React.JSX.Element | null {
   const original = session.proposal?.kind === "FOLDER" ? session.proposal : null;
   const [proposal, setProposal] = React.useState<FolderProposal | null>(() => {
@@ -159,6 +161,11 @@ export function ImmersionReview({
       </div>
 
       <DialogFooter className="mx-0 mb-0 px-6 py-4">
+        {onBack ? (
+          <Button type="button" variant="ghost" className="sm:mr-auto" disabled={pending} onClick={onBack}>
+            Voltar
+          </Button>
+        ) : null}
         <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmingCorrect(true)}>
           Corrigir entendimento
         </Button>
