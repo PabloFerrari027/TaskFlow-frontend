@@ -94,7 +94,7 @@ export function CreationMethodPicker({
                 aria-describedby={card.disabledReason ? reasonId : undefined}
                 className={cn(
                   "group flex h-full flex-col items-start gap-2 rounded-lg border bg-card p-4 text-left transition-colors outline-none",
-                  "hover:border-primary/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  "hover:border-primary/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring",
                   "data-[state=checked]:border-primary data-[state=checked]:bg-primary/5",
                   "disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border"
                 )}
