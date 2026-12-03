@@ -78,6 +78,15 @@ export function hasReachedTurnLimit(s: Pick<Immersion, "userTurns" | "maxUserTur
   return s.userTurns >= s.maxUserTurns;
 }
 
+// "Corrigir" on the understanding card: at the answer cap the chat would be a
+// dead end, so the session is reopened (the server grants +2 answers, allowed
+// from INTERVIEWING too); below the cap it just goes back to the chat.
+export function correctionAction(
+  s: Pick<Immersion, "status" | "userTurns" | "maxUserTurns">,
+): "reopen" | "chat" {
+  return s.status === "INTERVIEWING" && hasReachedTurnLimit(s) ? "reopen" : "chat";
+}
+
 export function canFinishInterview(s: TurnState): boolean {
   return (s.coverage.pains && s.coverage.goals) || hasReachedTurnLimit(s);
 }

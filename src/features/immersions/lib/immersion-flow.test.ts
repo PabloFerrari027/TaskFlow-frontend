@@ -10,6 +10,7 @@ import type {
 import {
   canFinishInterview,
   chatFailureAction,
+  correctionAction,
   COVERAGE_TOPICS,
   failureActions,
   fallbackFor,
@@ -273,5 +274,21 @@ describe("interviewRoundKey", () => {
       interviewRoundKey({ ...base, proposalCount: 1 }),
       interviewRoundKey({ ...base, proposalCount: 1, maxUserTurns: 10 }),
     );
+  });
+});
+
+describe("correctionAction", () => {
+  const base = { status: "INTERVIEWING" as const, userTurns: 3, maxUserTurns: 8 };
+
+  it("no teto, Corrigir reabre", () => {
+    assert.equal(correctionAction({ ...base, userTurns: 8 }), "reopen");
+  });
+
+  it("abaixo do teto, Corrigir só volta à conversa", () => {
+    assert.equal(correctionAction(base), "chat");
+  });
+
+  it("acima do teto também reabre", () => {
+    assert.equal(correctionAction({ ...base, userTurns: 9 }), "reopen");
   });
 });

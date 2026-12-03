@@ -23,6 +23,7 @@ import {
   useStartImmersion,
 } from "@/features/immersions/hooks/use-immersions";
 import {
+  correctionAction,
   fallbackFor,
   interviewRoundKey,
   screenForSession,
@@ -209,6 +210,20 @@ function FolderImmersion({
     });
   }
 
+  function correctFromUnderstanding() {
+    if (!session) return;
+    if (correctionAction(session) === "chat") {
+      setOverrideState({ round: interviewRoundKey(session), value: "chat" });
+      return;
+    }
+    if (reopen.isPending) return;
+    reopen.mutate(undefined, {
+      onSuccess: (reopened) =>
+        setOverrideState({ round: interviewRoundKey(reopened), value: "chat" }),
+      onError: (error) => toast.error(getErrorMessage(error)),
+    });
+  }
+
   const fallbackProps = { canBuyTopUp, onUseTemplate, onStartFromScratch };
 
   if (fallback) {
@@ -312,14 +327,9 @@ function FolderImmersion({
           session={session}
           onConfirm={() => requestProposalNow()}
           isConfirming={requestProposal.isPending}
-          // Back to the chat. Reopen (+2 answers) only works from
-          // PROPOSED/FAILED, so it is never called here: at the turn limit the
-          // chat shows the limit message, "Já contei o suficiente" stays
-          // enabled (`canFinishInterview`) to come back, and "Editar resumo"
-          // on this card is the way to fix the understanding.
-          onCorrect={() =>
-            setOverrideState({ round: interviewRoundKey(session), value: "chat" })
-          }
+          // At the answer cap "Corrigir" reopens the session (+2 answers) and
+          // lands on the chat; below it, it only goes back to the chat.
+          onCorrect={correctFromUnderstanding}
           confirmError={requestProposal.error}
         />
         </div>
