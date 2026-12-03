@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { immersionsService } from "@/features/immersions/api/immersions-service";
 import type { EventStreamFrame } from "@/lib/api/event-stream";
+import { getErrorCode } from "@/lib/errors";
 import { queryKeys } from "@/lib/query-keys";
 import type {
   ApplyImmersionInput,
@@ -47,12 +48,28 @@ export function useSimilarTemplatesQuery(id: string | null, enabled: boolean) {
 }
 
 // Mutations that return the updated session: write it to the cache and
-// refresh the active list. Errors are left to the caller to classify.
+// refresh the active list. Besides the stale-session reload below, errors are
+// left to the caller to classify.
 function useSessionCache() {
   const queryClient = useQueryClient();
   return (session: Immersion) => {
     queryClient.setQueryData(queryKeys.immersions.detail(session.id), session);
     void queryClient.invalidateQueries({ queryKey: queryKeys.immersions.active() });
+  };
+}
+
+// The session moved on (another tab, expiry, a finished job) or is gone:
+// refetch it so the screen follows the real status instead of staying stuck.
+// A 404 makes the detail query fail, which sends the step back to the intro.
+const STALE_SESSION_CODES = new Set(["IMMERSION_INVALID_STATE", "IMMERSION_NOT_FOUND"]);
+
+function useReloadOnStaleSession(id: string) {
+  const queryClient = useQueryClient();
+  return (error: unknown) => {
+    const code = getErrorCode(error);
+    if (code && STALE_SESSION_CODES.has(code)) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.immersions.detail(id) });
+    }
   };
 }
 
@@ -66,31 +83,38 @@ export function useStartImmersion() {
 
 export function useUpdateImmersionBrief(id: string) {
   const store = useSessionCache();
+  const reload = useReloadOnStaleSession(id);
   return useMutation({
     mutationFn: (understandingSummary: string) =>
       immersionsService.updateBrief(id, understandingSummary),
     onSuccess: store,
+    onError: reload,
   });
 }
 
 export function useRequestImmersionProposal(id: string) {
   const store = useSessionCache();
+  const reload = useReloadOnStaleSession(id);
   return useMutation({
     mutationFn: () => immersionsService.requestProposal(id),
     onSuccess: store,
+    onError: reload,
   });
 }
 
 export function useReopenImmersion(id: string) {
   const store = useSessionCache();
+  const reload = useReloadOnStaleSession(id);
   return useMutation({
     mutationFn: () => immersionsService.reopen(id),
     onSuccess: store,
+    onError: reload,
   });
 }
 
 export function useApplyImmersion(id: string) {
   const queryClient = useQueryClient();
+  const reload = useReloadOnStaleSession(id);
   return useMutation({
     mutationFn: (input: ApplyImmersionInput) => immersionsService.apply(id, input),
     // Returns only { status: "APPLYING" }: refetch the session, which then polls.
@@ -100,6 +124,9 @@ export function useApplyImmersion(id: string) {
       });
       void queryClient.invalidateQueries({ queryKey: queryKeys.immersions.active() });
     },
+    // 409 (another apply won, old version, expired): the refetch moves the
+    // screen to the progress, a new review or the expired fallback.
+    onError: reload,
   });
 }
 
