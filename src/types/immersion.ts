@@ -14,6 +14,8 @@ export type ImmersionStatus =
 
 export interface ImmersionBrief {
   pains: string[];
+  // Index into `pains` of the most costly pain (spec: mainPainIndex), or null.
+  mainPainIndex: number | null;
   goals: string[];
   trackedInfo: string[];
   successMetrics: string[];
