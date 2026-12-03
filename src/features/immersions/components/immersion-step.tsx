@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { ImmersionIntro } from "@/features/immersions/components/immersion-intro
 import { ImmersionProgress } from "@/features/immersions/components/immersion-progress";
 import { ImmersionReview } from "@/features/immersions/components/immersion-review";
 import { ImmersionUnderstanding } from "@/features/immersions/components/immersion-understanding";
+import { WorkspaceImmersionReview } from "@/features/immersions/components/workspace-immersion-review";
 import {
   useDeleteImmersion,
   useImmersionQuery,
@@ -30,6 +31,7 @@ import {
 } from "@/features/immersions/lib/immersion-flow";
 import { clearEditedProposals } from "@/features/immersions/lib/proposal-storage";
 import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/errors";
+import type { StartImmersionInput } from "@/types/immersion";
 
 export interface ImmersionStepProps extends CreationStepProps {
   target: CreationTarget;
@@ -51,18 +53,60 @@ export interface ImmersionStepProps extends CreationStepProps {
   resumeSessionId?: string | null;
 }
 
+// What differs between the two targets; everything else is shared.
+type ImmersionSpec =
+  | { kind: "FOLDER"; workspaceId: string; parentFolderId: string | undefined }
+  | { kind: "WORKSPACE" };
+
+const CONFLICT_TEXT: Record<ImmersionSpec["kind"], string> = {
+  FOLDER: "Você já tem uma conversa com a IA em andamento para esta pasta.",
+  WORKSPACE: "Você já tem uma conversa com a IA em andamento para um novo espaço.",
+};
+
+function startInputFor(spec: ImmersionSpec): StartImmersionInput {
+  if (spec.kind === "WORKSPACE") return { target: "WORKSPACE", acceptNotice: true };
+  return {
+    target: "FOLDER",
+    workspaceId: spec.workspaceId,
+    parentFolderId: spec.parentFolderId,
+    acceptNotice: true,
+  };
+}
+
+// Same sentence as the blueprint path (`workspace-from-blueprint-step.tsx`).
+function workspaceCreatedMessage(count: number): string {
+  return count > 0
+    ? `Espaço criado com ${count} ${count === 1 ? "pasta pronta" : "pastas prontas"}.`
+    : "Espaço criado.";
+}
+
 export function ImmersionStep(props: ImmersionStepProps): React.JSX.Element {
-  if (props.target === "folder" && props.workspaceId) {
-    return <FolderImmersion {...props} workspaceId={props.workspaceId} />;
+  if (props.target === "workspace") {
+    return <TargetImmersion {...props} spec={{ kind: "WORKSPACE" }} />;
   }
-  return <ImmersionPlaceholder {...props} />;
+  if (props.workspaceId) {
+    const spec: ImmersionSpec = {
+      kind: "FOLDER",
+      workspaceId: props.workspaceId,
+      parentFolderId: props.parentFolder?.id,
+    };
+    return <TargetImmersion {...props} spec={spec} />;
+  }
+  // A folder needs its workspace; the dialogs always pass it.
+  return (
+    <ImmersionFallback
+      kind="unavailable"
+      canBuyTopUp={props.canBuyTopUp ?? false}
+      onUseTemplate={props.onUseTemplate}
+      onStartFromScratch={props.onStartFromScratch}
+    />
+  );
 }
 
 type Override = "chat" | "understanding";
 
-function FolderImmersion({
-  workspaceId,
-  parentFolder,
+function TargetImmersion({
+  spec,
   onBack,
   onBusyChange,
   onUseTemplate,
@@ -70,7 +114,7 @@ function FolderImmersion({
   onFinished,
   canBuyTopUp = false,
   resumeSessionId = null,
-}: ImmersionStepProps & { workspaceId: string }): React.JSX.Element {
+}: ImmersionStepProps & { spec: ImmersionSpec }): React.JSX.Element {
   const [sessionId, setSessionId] = React.useState<string | null>(
     resumeSessionId,
   );
@@ -128,8 +172,16 @@ function FolderImmersion({
   React.useEffect(() => {
     if (screen !== "applied" || !session || finishedFor.current === session.id)
       return;
+    if (spec.kind === "WORKSPACE") {
+      const targetWorkspaceId = session.result?.workspaceId ?? session.workspaceId;
+      if (!targetWorkspaceId) return;
+      finishedFor.current = session.id;
+      toast.success(workspaceCreatedMessage(session.result?.folderIds.length ?? 0));
+      onFinished({ workspaceId: targetWorkspaceId, folderId: null });
+      return;
+    }
     finishedFor.current = session.id;
-    const targetWorkspaceId = session.result?.workspaceId ?? workspaceId;
+    const targetWorkspaceId = session.result?.workspaceId ?? spec.workspaceId;
     const folderId = session.result?.folderIds[0] ?? null;
     toast.success("Pronto! Deixamos um guia na pasta explicando como usar.", {
       description:
@@ -137,7 +189,7 @@ function FolderImmersion({
     });
     onInstantiationFinished(targetWorkspaceId, folderId);
     onFinished({ workspaceId: targetWorkspaceId, folderId });
-  }, [screen, session, workspaceId, onInstantiationFinished, onFinished]);
+  }, [screen, session, spec, onInstantiationFinished, onFinished]);
 
   const handleFallback = React.useCallback(
     (kind: "quota" | "unavailable") => setFallback(kind),
@@ -147,31 +199,23 @@ function FolderImmersion({
   function startSession() {
     setConflictSessionId(null);
     setStartError(null);
-    start.mutate(
-      {
-        target: "FOLDER",
-        workspaceId,
-        parentFolderId: parentFolder?.id,
-        acceptNotice: true,
+    start.mutate(startInputFor(spec), {
+      onSuccess: (created) => {
+        setFallback(null);
+        setSessionId(created.id);
       },
-      {
-        onSuccess: (created) => {
-          setFallback(null);
-          setSessionId(created.id);
-        },
-        onError: (error) => {
-          const code = getErrorCode(error);
-          if (code === "IMMERSION_ALREADY_ACTIVE") {
-            const id = getErrorDetails(error)?.sessionId;
-            if (typeof id === "string") setConflictSessionId(id);
-            return;
-          }
-          const kind = fallbackFor(code);
-          if (kind) setFallback(kind);
-          else setStartError(getErrorMessage(error));
-        },
+      onError: (error) => {
+        const code = getErrorCode(error);
+        if (code === "IMMERSION_ALREADY_ACTIVE") {
+          const id = getErrorDetails(error)?.sessionId;
+          if (typeof id === "string") setConflictSessionId(id);
+          return;
+        }
+        const kind = fallbackFor(code);
+        if (kind) setFallback(kind);
+        else setStartError(getErrorMessage(error));
       },
-    );
+    });
   }
 
   function discardAndRestart(id: string) {
@@ -235,7 +279,7 @@ function FolderImmersion({
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
           <p role="status" className="text-sm font-medium">
-            Você já tem uma conversa com a IA em andamento para esta pasta.
+            {CONFLICT_TEXT[spec.kind]}
           </p>
         </div>
         <DialogFooter className="mx-0 mb-0 px-6 py-4">
@@ -338,6 +382,19 @@ function FolderImmersion({
     case "applying":
       return <ImmersionProgress session={session} />;
     case "review":
+      if (spec.kind === "WORKSPACE") {
+        return (
+          <WorkspaceImmersionReview
+            key={`${session.id}:${session.proposalVersion}`}
+            session={session}
+            onCorrect={reopenInterview}
+            correcting={reopen.isPending}
+            onUseTemplate={onUseTemplate}
+            onBack={onBack}
+            onBusyChange={setApplyPending}
+          />
+        );
+      }
       return (
         <ImmersionReview
           key={`${session.id}:${session.proposalVersion}`}
@@ -374,49 +431,4 @@ function FolderImmersion({
       // "applied": the success effect above finishes the flow.
       return <ImmersionProgress session={session} />;
   }
-}
-
-// Never calls the API nor `onBusyChange(true)`: it only offers the fallbacks.
-// "Usar um modelo" is always shown, since a folder immersion requires the
-// same permission as using a template.
-function ImmersionPlaceholder({
-  onBack,
-  onUseTemplate,
-  onStartFromScratch,
-}: ImmersionStepProps): React.JSX.Element {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto px-6 py-10 text-center">
-        <span
-          aria-hidden
-          className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary"
-        >
-          <Sparkles className="size-6" />
-        </span>
-        <p className="max-w-md text-sm text-muted-foreground">
-          A conversa com a IA chega em breve. Enquanto isso, você pode usar um
-          modelo ou começar do zero.
-        </p>
-      </div>
-
-      <DialogFooter className="mx-0 mb-0 px-6 py-4">
-        {onBack ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="sm:mr-auto"
-            onClick={onBack}
-          >
-            Voltar
-          </Button>
-        ) : null}
-        <Button type="button" variant="outline" onClick={onStartFromScratch}>
-          Começar do zero
-        </Button>
-        <Button type="button" onClick={onUseTemplate}>
-          Usar um modelo
-        </Button>
-      </DialogFooter>
-    </div>
-  );
 }
