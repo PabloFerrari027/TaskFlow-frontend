@@ -141,7 +141,11 @@ function CreateFolderDialogContent({
                     setResumeSessionId(resumable.id);
                     setStep("immersion");
                   }}
-                  onDiscarded={() => void activeQuery.refetch()}
+                  onDiscarded={() => {
+                    // A discarded session must not be resumed by the AI card later.
+                    setResumeSessionId(null);
+                    void activeQuery.refetch();
+                  }}
                 />
               ) : null
             }
