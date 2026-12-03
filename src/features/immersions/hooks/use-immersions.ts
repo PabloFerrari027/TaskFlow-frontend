@@ -126,18 +126,33 @@ export function useImmersionTurn(id: string) {
   const [error, setError] = useState<unknown | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
+  // Aborts the running turn, if any. The server already stored the user's
+  // line once the turn was accepted, so refetch the session instead of
+  // keeping a local copy. Returns whether a turn was running.
+  const cancelRunning = useCallback(() => {
+    const running = controllerRef.current;
+    if (!running) return false;
+    running.abort();
+    controllerRef.current = null;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.immersions.detail(id) });
+    return true;
+  }, [id, queryClient]);
+
   const run = useCallback(
     async (
+      pendingText: string | null,
       start: (opts: {
         onFrame: (frame: EventStreamFrame) => void;
         signal: AbortSignal;
       }) => Promise<unknown>
     ) => {
-      controllerRef.current?.abort();
+      cancelRunning();
       const controller = new AbortController();
       controllerRef.current = controller;
       setError(null);
       setStreamingText("");
+      setLastBrief(null);
+      setPendingUserText(pendingText);
       setIsStreaming(true);
       try {
         await start({
@@ -166,7 +181,10 @@ export function useImmersionTurn(id: string) {
         await queryClient
           .invalidateQueries({ queryKey: queryKeys.immersions.detail(id) })
           .catch(() => undefined);
-        if (!controller.signal.aborted) setPendingUserText(null);
+        // Keep the line on screen if the refetch failed (it is not in the history yet).
+        const refetched =
+          queryClient.getQueryState(queryKeys.immersions.detail(id))?.status !== "error";
+        if (refetched && !controller.signal.aborted) setPendingUserText(null);
       } finally {
         if (controllerRef.current === controller) {
           controllerRef.current = null;
@@ -174,30 +192,36 @@ export function useImmersionTurn(id: string) {
         }
       }
     },
-    [id, queryClient]
+    [id, queryClient, cancelRunning]
   );
 
   const send = useCallback(
     (content: string) => {
-      setPendingUserText(content);
-      return run((opts) => immersionsService.streamMessage(id, content, opts));
+      return run(content, (opts) => immersionsService.streamMessage(id, content, opts));
     },
     [id, run]
   );
 
   const retry = useCallback(
-    () => run((opts) => immersionsService.retryMessage(id, opts)),
+    () => run(null, (opts) => immersionsService.retryMessage(id, opts)),
     [id, run]
   );
 
   const abort = useCallback(() => {
-    controllerRef.current?.abort();
-    controllerRef.current = null;
+    if (!cancelRunning()) return;
     setIsStreaming(false);
     setStreamingText("");
-  }, []);
+    setPendingUserText(null);
+    setLastBrief(null);
+  }, [cancelRunning]);
 
-  useEffect(() => () => controllerRef.current?.abort(), []);
+  // Unmount: abort and refetch, but no setState.
+  useEffect(
+    () => () => {
+      cancelRunning();
+    },
+    [cancelRunning]
+  );
 
   return {
     pendingUserText,
