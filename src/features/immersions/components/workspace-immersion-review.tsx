@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ChevronDown, Pencil, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,7 @@ import {
   renameWorkspaceFolder,
   updateWorkspaceFolderDraft,
 } from "@/features/immersions/lib/workspace-proposal-edit";
+import { queryKeys } from "@/lib/query-keys";
 import { getBulkItemErrorMessage, getErrorCode, getErrorMessage } from "@/lib/errors";
 import type { Immersion, ProposalDraft, WorkspaceProposal } from "@/types/immersion";
 
@@ -140,10 +142,16 @@ export function WorkspaceImmersionReview({
     const stored = loadEditedProposal(session.id, session.proposalVersion, "WORKSPACE");
     return stored?.kind === "WORKSPACE" ? stored : original;
   });
-  const [workspaceName, setWorkspaceName] = React.useState(proposal?.workspaceName ?? "");
   const [includeExampleItems, setIncludeExampleItems] = React.useState(true);
   const [confirmingCorrect, setConfirmingCorrect] = React.useState(false);
   const apply = useApplyImmersion(session.id);
+  const queryClient = useQueryClient();
+
+  // A failed apply leaves an empty workspace behind: refresh the switcher once.
+  const failedWorkspaceId = session.errorCode !== null ? session.workspaceId : null;
+  React.useEffect(() => {
+    if (failedWorkspaceId) void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all() });
+  }, [failedWorkspaceId, queryClient]);
 
   const pending = apply.isPending;
   React.useEffect(() => {
@@ -152,6 +160,7 @@ export function WorkspaceImmersionReview({
 
   if (!proposal) return null;
 
+  const workspaceName = proposal.workspaceName;
   const trimmedName = workspaceName.trim();
   const nameValid = trimmedName.length >= NAME_MIN && trimmedName.length <= NAME_MAX;
   const previousFailure = session.errorCode !== null;
@@ -216,7 +225,7 @@ export function WorkspaceImmersionReview({
             maxLength={NAME_MAX}
             aria-invalid={!nameValid}
             disabled={pending}
-            onChange={(e) => setWorkspaceName(e.target.value)}
+            onChange={(e) => update({ ...proposal, workspaceName: e.target.value })}
           />
         </div>
 
