@@ -3,6 +3,7 @@ import type {
   Immersion,
   ImmersionBrief,
   ImmersionCoverage,
+  ImmersionMessage,
   ImmersionSummary,
   ImmersionTarget,
 } from "@/types/immersion";
@@ -39,6 +40,27 @@ export function screenForSession(
     case "ABANDONED":
       return "expired";
   }
+}
+
+// Identifies one interview "round". A screen override ("chat" /
+// "understanding") only holds within the round it was set in: requesting a
+// proposal (proposalCount + 1) or reopening (maxUserTurns + 2) starts a new
+// round, so a stale override never resurfaces when the status comes back to
+// INTERVIEWING.
+export function interviewRoundKey(
+  s: Pick<Immersion, "status" | "proposalCount" | "maxUserTurns">,
+): string {
+  return `${s.status}:${s.proposalCount}:${s.maxUserTurns}`;
+}
+
+// The server stores the person's line as soon as the turn is accepted and the
+// assistant reply only once complete: a last "user" line with no turn running
+// means the reply was lost (tab closed, stream aborted) and must be retried.
+export function isAwaitingReply(
+  messages: readonly Pick<ImmersionMessage, "role">[],
+  isStreaming: boolean,
+): boolean {
+  return !isStreaming && messages.at(-1)?.role === "user";
 }
 
 export const COVERAGE_TOPICS: readonly { key: keyof ImmersionCoverage; label: string }[] = [

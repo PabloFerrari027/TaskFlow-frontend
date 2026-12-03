@@ -15,6 +15,8 @@ import {
   fallbackFor,
   findResumableSession,
   hasReachedTurnLimit,
+  interviewRoundKey,
+  isAwaitingReply,
   mainPainOf,
   painsAddressed,
   screenForSession,
@@ -237,5 +239,39 @@ describe("findResumableSession", () => {
       where,
     );
     assert.equal(r?.id, "b");
+  });
+});
+
+describe("isAwaitingReply", () => {
+  it("última fala da pessoa, sem streaming: resposta pendente", () => {
+    assert.equal(isAwaitingReply([{ role: "assistant" }, { role: "user" }], false), true);
+  });
+  it("durante o streaming não está pendente", () => {
+    assert.equal(isAwaitingReply([{ role: "assistant" }, { role: "user" }], true), false);
+  });
+  it("última fala da IA não está pendente", () => {
+    assert.equal(isAwaitingReply([{ role: "user" }, { role: "assistant" }], false), false);
+  });
+  it("sem mensagens não está pendente", () => {
+    assert.equal(isAwaitingReply([], false), false);
+  });
+});
+
+describe("interviewRoundKey", () => {
+  const base = { status: "INTERVIEWING" as const, proposalCount: 0, maxUserTurns: 8 };
+  it("é estável dentro da mesma rodada", () => {
+    assert.equal(interviewRoundKey(base), interviewRoundKey({ ...base }));
+  });
+  it("muda com o status", () => {
+    assert.notEqual(interviewRoundKey(base), interviewRoundKey({ ...base, status: "PROPOSED" }));
+  });
+  it("muda depois de uma proposta (volta a INTERVIEWING com outra contagem)", () => {
+    assert.notEqual(interviewRoundKey(base), interviewRoundKey({ ...base, proposalCount: 1 }));
+  });
+  it("muda depois de reabrir (+2 respostas)", () => {
+    assert.notEqual(
+      interviewRoundKey({ ...base, proposalCount: 1 }),
+      interviewRoundKey({ ...base, proposalCount: 1, maxUserTurns: 10 }),
+    );
   });
 });

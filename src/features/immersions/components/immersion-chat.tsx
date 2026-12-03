@@ -24,6 +24,7 @@ import {
   chatFailureAction,
   fallbackFor,
   hasReachedTurnLimit,
+  isAwaitingReply,
 } from "@/features/immersions/lib/immersion-flow";
 import { getErrorCode, getErrorMessage } from "@/lib/errors";
 import { queryKeys } from "@/lib/query-keys";
@@ -88,6 +89,17 @@ export function ImmersionChat({
   const failureAction = error ? chatFailureAction(errorCode) : null;
   const fallbackKind = failureAction === "fallback" ? fallbackFor(errorCode) : null;
 
+  // The reply to the person's last line was lost (aborted stream, closed tab,
+  // resumed session): sending again would get a silent 409, so offer `retry`.
+  // Once the server refuses more retries it accepts a new line instead.
+  const awaitingReply =
+    isAwaitingReply(session.messages, isStreaming) &&
+    !pendingUserText &&
+    errorCode !== "IMMERSION_RETRY_LIMIT_REACHED";
+  const showRetry = !isStreaming && (awaitingReply || (error !== null && failureAction === "retry"));
+  // Input, chips and "Pular" stay off while a reply is pending or failed.
+  const inputLocked = isStreaming || limitReached || showRetry;
+
   // Quota / no-credit failures leave the chat for the fallback screen.
   React.useEffect(() => {
     if (fallbackKind) onFallback(fallbackKind);
@@ -114,13 +126,13 @@ export function ImmersionChat({
   }, [isStreaming]);
 
   const lastAssistant = [...session.messages].reverse().find((m) => m.role === "assistant");
-  const quickReplies = !isStreaming && !limitReached ? (lastAssistant?.quickReplies ?? []) : [];
+  const quickReplies = !inputLocked ? (lastAssistant?.quickReplies ?? []) : [];
 
   const trimmed = draft.trim();
-  const canSend = !isStreaming && !limitReached && trimmed.length > 0 && trimmed.length <= MAX_LENGTH;
+  const canSend = !inputLocked && trimmed.length > 0 && trimmed.length <= MAX_LENGTH;
 
   function submit(text: string) {
-    if (isStreaming || limitReached) return;
+    if (inputLocked) return;
     setDraft("");
     void send(text);
   }
@@ -157,7 +169,7 @@ export function ImmersionChat({
           )
         ) : null}
 
-        {error && failureAction === "retry" ? (
+        {showRetry ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
             <span>Tive um problema para responder.</span>
             <Button type="button" size="sm" variant="outline" onClick={() => void retry()}>
@@ -200,7 +212,7 @@ export function ImmersionChat({
             rows={2}
             value={draft}
             maxLength={MAX_LENGTH}
-            disabled={isStreaming || limitReached}
+            disabled={inputLocked}
             aria-label="Sua resposta"
             placeholder="Escreva sua resposta"
             autoFocus
@@ -244,7 +256,7 @@ export function ImmersionChat({
         <Button
           type="button"
           variant="outline"
-          disabled={isStreaming || limitReached}
+          disabled={inputLocked}
           onClick={() => submit(SKIP_TEXT)}
         >
           Pular esta pergunta
