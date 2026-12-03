@@ -75,7 +75,7 @@ function CreateFolderDialogContent({
     workspace?.id === workspaceId
       ? workspace.members.find((member) => member.userId === userId)?.role
       : undefined;
-  const { cards, canBuyTopUp } = useCreationMethods({ target: "folder", workspaceId, role: myRole });
+  const { cards, canBuyTopUp } = useCreationMethods({ target: "folder", role: myRole });
   // Decided once, at opening: cards arriving later never skip step 0 midway.
   const [start] = React.useState<CreationStep>(() => resolveStartStep(cards, initialMethod));
   const [step, setStep] = React.useState<CreationStep>(start);

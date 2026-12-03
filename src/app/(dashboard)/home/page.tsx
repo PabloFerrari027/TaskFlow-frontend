@@ -22,8 +22,7 @@ import { CreateFolderDialog } from "@/features/folders/components/create-folder-
 import { useFoldersQuery } from "@/features/folders/hooks/use-folders";
 import { CreateWorkspaceDialog } from "@/features/workspaces/components/create-workspace-dialog";
 import { useCurrentWorkspace } from "@/features/workspaces/context/current-workspace-context";
-import { isImmersionEnabled, type CreationMethod } from "@/features/creation/lib/creation-methods";
-import { useMyFeaturesQuery } from "@/features/feature-flags/hooks/use-my-features";
+import { type CreationMethod } from "@/features/creation/lib/creation-methods";
 import { useAuth } from "@/lib/auth/auth-context";
 
 function greetingFor(date: Date) {
@@ -64,11 +63,7 @@ export default function HomePage() {
   const foldersQuery = useFoldersQuery(workspaceId);
   const stats = useHomeStats(workspaceId, userId);
 
-  // The flags only matter for the empty state's "Montar com a IA" button.
   const isEmpty = !workspaceLoading && !workspace;
-  const featuresQuery = useMyFeaturesQuery(null, { enabled: isEmpty });
-  // Same reading as the dialog: only a successful answer counts.
-  const features = featuresQuery.status === "success" ? featuresQuery.data : undefined;
 
   const now = new Date();
   const firstName = name?.split(/\s+/)[0];
@@ -100,17 +95,15 @@ export default function HomePage() {
               >
                 <Plus /> Criar espaço
               </Button>
-              {isImmersionEnabled(features, "workspace") ? (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setInitialMethod("immersion");
-                    setCreateWorkspaceOpen(true);
-                  }}
-                >
-                  <Sparkles /> Montar com a IA
-                </Button>
-              ) : null}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setInitialMethod("immersion");
+                  setCreateWorkspaceOpen(true);
+                }}
+              >
+                <Sparkles /> Montar com a IA
+              </Button>
             </div>
           }
         />

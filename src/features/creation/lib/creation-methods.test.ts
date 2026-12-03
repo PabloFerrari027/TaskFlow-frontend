@@ -5,7 +5,6 @@ import {
   creationCardCopy,
   creationDialogHeader,
   creationDialogWidth,
-  isImmersionEnabled,
   pickDefaultMethod,
   resolveCreationCards,
   resolveStartStep,
@@ -16,7 +15,6 @@ import {
 const all: CreationAvailability = {
   canUseTemplate: true,
   canStartImmersion: true,
-  immersionEnabled: true,
   aiQuotaExhausted: false,
 };
 
@@ -38,8 +36,8 @@ describe("resolveCreationCards", () => {
     assert.ok(cards.every((c) => !c.disabled && c.disabledReason === null));
   });
 
-  it("omite a imersão quando a flag está desligada", () => {
-    const cards = resolveCreationCards({ ...all, immersionEnabled: false });
+  it("omite a imersão sem permissão (member em pasta), mantendo o modelo", () => {
+    const cards = resolveCreationCards({ ...all, canStartImmersion: false });
     assert.deepEqual(cards.map((c) => c.method), ["scratch", "template"]);
   });
 
@@ -56,8 +54,8 @@ describe("resolveCreationCards", () => {
     assert.equal(immersion?.disabledReason, AI_QUOTA_EXHAUSTED_REASON);
   });
 
-  it("não mostra a imersão com cota esgotada se a flag está desligada", () => {
-    const cards = resolveCreationCards({ ...all, aiQuotaExhausted: true, immersionEnabled: false });
+  it("não mostra a imersão com cota esgotada se não há permissão", () => {
+    const cards = resolveCreationCards({ ...all, aiQuotaExhausted: true, canStartImmersion: false });
     assert.ok(cards.every((c) => c.method !== "immersion"));
   });
 });
@@ -106,24 +104,6 @@ describe("pickDefaultMethod", () => {
 
   it("usa 'do zero' sem valor guardado", () => {
     assert.equal(pickDefaultMethod(threeCards, null), "scratch");
-  });
-});
-
-describe("isImmersionEnabled", () => {
-  it("é falso sem flags", () => {
-    assert.equal(isImmersionEnabled(undefined, "folder"), false);
-    assert.equal(isImmersionEnabled({}, "folder"), false);
-  });
-
-  it("exige a flag mãe e a do alvo", () => {
-    const features = { immersions: true, "immersions.folder": true };
-    assert.equal(isImmersionEnabled(features, "folder"), true);
-    assert.equal(isImmersionEnabled(features, "workspace"), false);
-  });
-
-  it("é falso com a flag mãe desligada", () => {
-    const features = { immersions: false, "immersions.workspace": true };
-    assert.equal(isImmersionEnabled(features, "workspace"), false);
   });
 });
 
