@@ -18,7 +18,8 @@ import type {
   FolderTemplateSummary,
 } from "@/types/folder-template";
 
-const SUGGESTION_COUNT = 8;
+// Also the page size step 0 counts with, so both share one query key.
+export const TEMPLATE_SUGGESTION_COUNT = 8;
 const SEARCH_DELAY_MS = 350;
 const MIN_SEARCH_LENGTH = 3;
 
@@ -96,7 +97,7 @@ function SuggestionTile({
 
 interface TemplateSuggestionsProps {
   workspaceId: string;
-  // What the user typed as the folder name — steers the suggestions.
+  // The search term typed by the user — steers the suggestions.
   query: string;
   selectedId: string | null;
   onSelect: (template: FolderTemplateSummary) => void;
@@ -118,11 +119,11 @@ export function TemplateSuggestions({
   );
   const categoriesQuery = useFolderTemplateCategoriesQuery();
   const workspaceQuery = useWorkspaceFolderTemplatesQuery(workspaceId);
-  const defaultQuery = useFolderTemplatesQuery({ page: 1, limit: SUGGESTION_COUNT });
+  const defaultQuery = useFolderTemplatesQuery({ page: 1, limit: TEMPLATE_SUGGESTION_COUNT });
   // With no search this is the same key as `defaultQuery`, so no extra request.
   const searchQuery = useFolderTemplatesQuery({
     page: 1,
-    limit: SUGGESTION_COUNT,
+    limit: TEMPLATE_SUGGESTION_COUNT,
     search: debounced || undefined,
   });
 
@@ -142,12 +143,25 @@ export function TemplateSuggestions({
     : [...workspaceTemplates, ...(defaultQuery.data?.data ?? [])];
 
   const isLoading = defaultQuery.isLoading || workspaceQuery.isLoading;
+  // A finished search that found nothing: say so before falling back to the
+  // default list, so it doesn't read as the search result.
+  const noResults =
+    Boolean(debounced) &&
+    !workspaceQuery.isLoading &&
+    searchQuery.isSuccess &&
+    !searchQuery.isPlaceholderData &&
+    !isMatch;
 
   // Nothing to suggest (or it failed): the dialog works fine without this.
   if (!isLoading && templates.length === 0) return null;
 
   return (
     <div className="space-y-3">
+      {noResults ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Nenhum modelo encontrado para “{debounced}”.
+        </p>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-medium">
           <Sparkles className="size-4 text-primary" />
@@ -170,10 +184,10 @@ export function TemplateSuggestions({
 
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-4">
         {isLoading
-          ? Array.from({ length: SUGGESTION_COUNT }).map((_, i) => (
+          ? Array.from({ length: TEMPLATE_SUGGESTION_COUNT }).map((_, i) => (
               <Skeleton key={i} className="h-36 w-full rounded-xl" />
             ))
-          : templates.slice(0, SUGGESTION_COUNT).map((template) => (
+          : templates.slice(0, TEMPLATE_SUGGESTION_COUNT).map((template) => (
               <SuggestionTile
                 key={template.id}
                 template={template}

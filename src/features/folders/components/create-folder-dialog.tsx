@@ -2,56 +2,29 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
-import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import { useAuth } from "@/lib/auth/auth-context";
 import { cn } from "@/lib/utils";
-import { canInstantiateFolderTemplate } from "@/lib/permissions";
+import { CreationMethodPicker } from "@/features/creation/components/creation-method-picker";
+import { useCreationMethods } from "@/features/creation/hooks/use-creation-methods";
 import {
-  createFolderSchema,
-  type CreateFolderFormValues,
-} from "@/features/folders/schemas";
-import { useCreateFolderMutation } from "@/features/folders/hooks/use-folders";
+  creationDialogHeader,
+  creationDialogWidth,
+  resolveStartStep,
+  type CreationMethod,
+  type CreationStep,
+} from "@/features/creation/lib/creation-methods";
+import { ImmersionStep } from "@/features/immersions/components/immersion-step";
+import { FolderFromScratchStep } from "@/features/folders/components/create-folder/folder-from-scratch-step";
+import { FolderFromTemplateStep } from "@/features/folders/components/create-folder/folder-from-template-step";
 import { useCurrentWorkspace } from "@/features/workspaces/context/current-workspace-context";
-import {
-  useInstantiateFolderTemplateMutation,
-  useFolderTemplateQuery,
-} from "@/features/folder-templates/hooks/use-folder-templates";
-import { useInstantiationRunner } from "@/features/folder-templates/hooks/use-instantiation-runner";
-import {
-  InstantiationProgress,
-  TemplateChoicesFields,
-  hasTemplateQuestions,
-  initialTemplateChoices,
-  missingTemplateChoices,
-  toChoicesRequest,
-  type TemplateChoicesValue,
-} from "@/features/folder-templates/components/template-choices-fields";
-import { TemplateSuggestions } from "@/features/folder-templates/components/template-suggestions";
-import { getCategoryInfo } from "@/features/folder-templates/lib/categories";
-import { formatTemplateCounts } from "@/features/folder-templates/lib/template-labels";
 import type { Folder } from "@/types/folder";
-import type { FolderTemplateSummary } from "@/types/folder-template";
 
 interface CreateFolderDialogProps {
   workspaceId: string;
@@ -60,6 +33,8 @@ interface CreateFolderDialogProps {
   // When set, creates a sub-folder of this folder. The parent is fixed here —
   // re-parenting later is a separate "Mover para…" action, not part of this form.
   parent?: Folder | null;
+  /** Opens straight on this step when it is available; ignored otherwise. */
+  initialMethod?: CreationMethod;
 }
 
 export function CreateFolderDialog({
@@ -67,118 +42,54 @@ export function CreateFolderDialog({
   open,
   onOpenChange,
   parent,
+  initialMethod,
 }: CreateFolderDialogProps) {
+  // Mounted only while open, so every opening starts blank.
+  if (!open) return null;
+  return (
+    <CreateFolderDialogContent
+      workspaceId={workspaceId}
+      onOpenChange={onOpenChange}
+      parent={parent ?? null}
+      initialMethod={initialMethod}
+    />
+  );
+}
+
+function CreateFolderDialogContent({
+  workspaceId,
+  onOpenChange,
+  parent,
+  initialMethod,
+}: Pick<CreateFolderDialogProps, "workspaceId" | "onOpenChange" | "initialMethod"> & {
+  parent: Folder | null;
+}) {
   const router = useRouter();
   const { workspace } = useCurrentWorkspace();
   const { userId } = useAuth();
-  const createMutation = useCreateFolderMutation(workspaceId);
-  const instantiateMutation = useInstantiateFolderTemplateMutation(workspaceId);
-  const [template, setTemplate] = React.useState<FolderTemplateSummary | null>(null);
-  // The list has no `preview`: what the template asks comes from its detail.
-  const detailQuery = useFolderTemplateQuery(template?.id);
-  const questions = template && detailQuery.data?.id === template.id ? detailQuery.data.preview : null;
-  const [choices, setChoices] = React.useState<TemplateChoicesValue | null>(null);
-  const [choicesError, setChoicesError] = React.useState<string | null>(null);
-  const runner = useInstantiationRunner(workspaceId, (folderId) => {
-    reset();
-    onOpenChange(false);
-    router.push(`/folders/${folderId}/items`);
-  });
-
-  const form = useForm<CreateFolderFormValues>({
-    resolver: zodResolver(createFolderSchema),
-    defaultValues: { name: "", description: "" },
-  });
-  const name = useWatch({ control: form.control, name: "name" });
-
-  // Using a template takes OWNER/ADMIN (stricter than a blank folder) —
-  // otherwise no suggestions. With a parent, it becomes a sub-folder.
+  // Using a template (or the AI) takes OWNER/ADMIN, stricter than a blank folder.
   const myRole =
     workspace?.id === workspaceId
       ? workspace.members.find((member) => member.userId === userId)?.role
       : undefined;
-  const showSuggestions = canInstantiateFolderTemplate(myRole);
-  // Stays locked while the queued run goes, until the navigation replaces
-  // the page: a second submit would create a second folder.
-  const isLocked = createMutation.isPending || instantiateMutation.isPending || runner.isRunning;
-  const currentChoices = questions ? (choices ?? initialTemplateChoices(questions)) : null;
+  const { cards, canBuyTopUp } = useCreationMethods({ target: "folder", workspaceId, role: myRole });
+  // Decided once, at opening: cards arriving later never skip step 0 midway.
+  const [start] = React.useState<CreationStep>(() => resolveStartStep(cards, initialMethod));
+  const [step, setStep] = React.useState<CreationStep>(start);
+  const fromPicker = start === "pick";
+  // Reported by the current step: a non-idempotent call is running.
+  const [busy, setBusy] = React.useState(false);
 
-  function reset() {
-    form.reset();
-    setTemplate(null);
-    setChoices(null);
-    setChoicesError(null);
-    instantiateMutation.reset();
-    runner.reset();
-  }
-
-  function selectTemplate(next: FolderTemplateSummary) {
-    if (template?.id === next.id) {
-      setTemplate(null);
-      return;
-    }
-    // Only fill the name when the user hasn't typed one, or it was the
-    // previous template's.
-    const current = form.getValues("name").trim();
-    if (!current || current === template?.name) {
-      form.setValue("name", next.name, { shouldValidate: form.formState.isSubmitted });
-    }
-    setTemplate(next);
-    setChoices(null);
-    setChoicesError(null);
-  }
-
-  function onSubmit(values: CreateFolderFormValues) {
-    if (isLocked) return;
-
-    if (template) {
-      // Still loading what the template asks.
-      if (!questions || !currentChoices) return;
-      const missing = missingTemplateChoices(questions, currentChoices);
-      if (missing.length > 0) {
-        setChoicesError(`Preencha: ${missing.join(", ")}.`);
-        return;
-      }
-      setChoicesError(null);
-      instantiateMutation.mutate(
-        {
-          templateId: template.id,
-          input: {
-            ...toChoicesRequest(questions, currentChoices),
-            name: values.name.trim(),
-            parentFolderId: parent?.id,
-          },
-        },
-        { onSuccess: runner.follow }
-      );
-      return;
-    }
-
-    createMutation.mutate(
-      {
-        name: values.name,
-        description: values.description || undefined,
-        parentId: parent?.id,
-      },
-      {
-        onSuccess: (folder) => {
-          reset();
-          onOpenChange(false);
-          router.push(`/folders/${folder.id}`);
-        },
-      }
-    );
-  }
-
-  const category = template ? getCategoryInfo(template.category) : null;
+  const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
+  const backToPicker = fromPicker ? () => setStep("pick") : undefined;
+  const header = creationDialogHeader("folder", step, parent?.name ?? null);
 
   return (
     <Dialog
-      open={open}
+      open
       onOpenChange={(next) => {
         // Closing mid-run would hide the outcome of a non-idempotent call.
-        if (instantiateMutation.isPending || runner.isRunning) return;
-        if (!next) reset();
+        if (busy) return;
         onOpenChange(next);
       }}
     >
@@ -186,157 +97,55 @@ export function CreateFolderDialog({
       <DialogContent
         className={cn(
           "flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0",
-          showSuggestions ? "sm:max-w-3xl" : "sm:max-w-lg"
+          creationDialogWidth(step)
         )}
       >
         <DialogHeader className="border-b px-6 pt-6 pb-4">
-          <DialogTitle className="text-lg">
-            {parent ? "Nova subpasta" : "Nova pasta"}
-          </DialogTitle>
-          <DialogDescription>
-            {parent
-              ? `Crie uma subpasta dentro de “${parent.name}”, do zero ou a partir de um modelo.`
-              : showSuggestions
-                ? "Comece do zero ou escolha um modelo com colunas e itens já organizados."
-                : "Crie uma pasta dentro deste espaço."}
-          </DialogDescription>
+          <DialogTitle className="text-lg">{header.title}</DialogTitle>
+          <DialogDescription>{header.description}</DialogDescription>
         </DialogHeader>
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
-              {template && category ? (
-                <div className="flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 animate-in fade-in-0 slide-in-from-top-1">
-                  <span
-                    aria-hidden
-                    className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-lg"
-                  >
-                    {category.icon}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">Usando “{template.name}”</p>
-                    <p className="text-xs text-muted-foreground">
-                      Já vem com {formatTemplateCounts(template)}.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isLocked}
-                    onClick={() => setTemplate(null)}
-                  >
-                    <X /> Começar do zero
-                  </Button>
-                </div>
-              ) : null}
-
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{template ? "Nome da pasta" : "Nome"}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="Website Redesign"
-                        autoFocus
-                        disabled={isLocked}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {template && workspace && currentChoices && questions && hasTemplateQuestions(questions) ? (
-                <TemplateChoicesFields
-                  questions={questions}
-                  value={currentChoices}
-                  onChange={setChoices}
-                  members={workspace.members}
-                  disabled={isLocked}
-                />
-              ) : template && !questions ? (
-                <TemplateChoicesFields
-                  questions={{}}
-                  value={initialTemplateChoices({})}
-                  onChange={() => {}}
-                  members={[]}
-                  isLoading
-                />
-              ) : null}
-              {choicesError ? <p className="text-sm text-destructive">{choicesError}</p> : null}
-              {runner.isRunning ? (
-                <InstantiationProgress
-                  done={runner.instantiation?.progressDone ?? 0}
-                  total={runner.instantiation?.progressTotal ?? 0}
-                />
-              ) : null}
-
-              {/* Instantiating only takes a name — the template brings the rest. */}
-              {!template ? (
-                <FormField
-                  control={form.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Descrição (opcional)</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          rows={3}
-                          placeholder="Do que se trata esta pasta?"
-                          disabled={isLocked}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ) : null}
-
-              {showSuggestions ? (
-                <div className="border-t pt-5">
-                  <TemplateSuggestions
-                    workspaceId={workspaceId}
-                    query={template ? "" : name}
-                    selectedId={template?.id ?? null}
-                    onSelect={selectTemplate}
-                    onNavigate={() => {
-                      reset();
-                      onOpenChange(false);
-                    }}
-                  />
-                </div>
-              ) : null}
-            </div>
-
-            <DialogFooter className="mx-0 mb-0 px-6 py-4">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={instantiateMutation.isPending || runner.isRunning}
-                onClick={() => {
-                  reset();
-                  onOpenChange(false);
-                }}
-              >
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={isLocked || (template !== null && !questions)} loading={isLocked}>
-                {template
-                  ? isLocked
-                    ? "Criando pasta…"
-                    : "Criar a partir do modelo"
-                  : parent
-                    ? "Criar subpasta"
-                    : "Criar pasta"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+        {step === "pick" ? (
+          <CreationMethodPicker
+            target="folder"
+            workspaceId={workspaceId}
+            cards={cards}
+            canBuyTopUp={canBuyTopUp}
+            onContinue={setStep}
+            onCancel={close}
+          />
+        ) : step === "scratch" ? (
+          <FolderFromScratchStep
+            workspaceId={workspaceId}
+            parent={parent}
+            onBack={backToPicker}
+            onBusyChange={setBusy}
+            onClose={close}
+          />
+        ) : step === "template" ? (
+          <FolderFromTemplateStep
+            workspaceId={workspaceId}
+            parent={parent}
+            onBack={backToPicker}
+            onBusyChange={setBusy}
+            onClose={close}
+          />
+        ) : (
+          <ImmersionStep
+            target="folder"
+            workspaceId={workspaceId}
+            parentFolder={parent ? { id: parent.id, name: parent.name } : null}
+            onBack={backToPicker}
+            onBusyChange={setBusy}
+            onClose={close}
+            onUseTemplate={() => setStep("template")}
+            onStartFromScratch={() => setStep("scratch")}
+            onFinished={({ folderId }) => {
+              close();
+              if (folderId) router.push(`/folders/${folderId}/items`);
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -17,12 +17,16 @@ import type {
 const CATALOG_STALE_MS = 10 * 60 * 1000;
 const POLL_MS = 1000;
 
-export function useWorkspaceBlueprintsQuery(filters: WorkspaceBlueprintFilters = {}) {
+export function useWorkspaceBlueprintsQuery(
+  filters: WorkspaceBlueprintFilters = {},
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: queryKeys.workspaceBlueprints.list(filters),
     queryFn: () => workspaceBlueprintsService.list(filters),
     placeholderData: keepPreviousData,
     staleTime: CATALOG_STALE_MS,
+    enabled: options?.enabled,
   });
 }
 
