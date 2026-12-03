@@ -359,7 +359,7 @@ export function buildBillingEndpoints(): ApiEndpoint[] {
         { name: "limit", type: "number", required: false },
         { name: "from", type: "string (ISO 8601)", required: false, notes: "padrão: to − 29 dias" },
         { name: "to", type: "string (ISO 8601)", required: false, notes: "padrão: agora" },
-        { name: "feature", type: '"assistant-chat"|"content-safety"|"analytics-query"', required: false },
+        { name: "feature", type: '"assistant-chat"|"content-safety"|"analytics-query"|"template-generation"|"immersion-interview"|"immersion-brief"|"immersion-proposal"|"speech-to-text"', required: false },
       ],
       requestExample: ['curl "$API_URL/ai-usage/me" \\', '  -H "Authorization: Bearer $ACCESS_TOKEN"'].join("\n"),
       responseStatus: "200 OK",
