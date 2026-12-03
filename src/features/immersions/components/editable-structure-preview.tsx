@@ -65,14 +65,20 @@ function EditableRow({
 }: RowProps) {
   const [editing, setEditing] = React.useState(false);
   const [value, setValue] = React.useState(name);
+  // Enter/Esc already settled the edit: a blur fired as the input unmounts
+  // must not commit again (nor commit the value Esc discarded).
+  const settledRef = React.useRef(false);
 
   function commit() {
+    if (settledRef.current) return;
+    settledRef.current = true;
     // Invalid names (empty, duplicated) are ignored by the editor helpers.
     if (value.trim() !== name) onRename(value);
     setEditing(false);
   }
 
   function cancel() {
+    settledRef.current = true;
     setValue(name);
     setEditing(false);
   }
@@ -82,6 +88,9 @@ function EditableRow({
       {editing ? (
         <Input
           autoFocus
+          // The dialog skips its Esc-to-close for this field (see
+          // create-folder-dialog's onEscapeKeyDown): Esc cancels the rename.
+          data-inline-edit=""
           value={value}
           aria-label={`Novo nome de ${name}`}
           className="h-7 min-w-0 flex-1 text-sm"
@@ -132,6 +141,7 @@ function EditableRow({
             size="icon-xs"
             aria-label={`Renomear ${name}`}
             onClick={() => {
+              settledRef.current = false;
               setValue(name);
               setEditing(true);
             }}

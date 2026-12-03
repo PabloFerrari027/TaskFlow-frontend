@@ -115,6 +115,12 @@ function CreateFolderDialogContent({
           "flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0",
           creationDialogWidth(step)
         )}
+        onEscapeKeyDown={(event) => {
+          // Radix listens for Esc on the document in the capture phase, before
+          // the field's own handler: an inline rename takes Esc to cancel.
+          const target = event.target as HTMLElement | null;
+          if (target?.closest?.("[data-inline-edit]")) event.preventDefault();
+        }}
       >
         <DialogHeader className="border-b px-6 pt-6 pb-4">
           <DialogTitle className="text-lg">{header.title}</DialogTitle>
