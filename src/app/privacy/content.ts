@@ -95,7 +95,8 @@ export const NOT_DONE = [
 
 export const AI_POINTS = [
   "O assistente e as consultas em linguagem natural só processam o que você digita quando decide usá-los, além do contexto necessário do espaço atual para responder.",
-  "A conversa com o assistente não é salva: ela existe apenas enquanto a janela está aberta e some ao fechá-la.",
+  "O assistente guarda a sua conversa com ele, num único chat por pessoa, para você retomá-la depois. Você pode limpar esse chat quando quiser. Anexos são guardados apenas pelo nome, nunca o arquivo.",
+  "A montagem com a IA (“Montar com a IA”) guarda a conversa por 30 dias para você poder retomar. Depois que a estrutura é criada, as mensagens são apagadas em 30 dias; o resumo do que você contou fica guardado enquanto o espaço existir, visível para você e para os administradores do espaço. Recomeçar ou descartar a conversa apaga tudo na hora.",
   "O assistente nunca altera seus dados sozinho. Toda ação que modifica algo aparece com uma descrição e os parâmetros exatos, e só é executada depois da sua confirmação. Ações críticas ainda pedem que você confirme sua identidade novamente.",
   "As respostas são geradas automaticamente e podem conter erros. Revise sempre a ação proposta antes de confirmar.",
 ];
@@ -190,7 +191,7 @@ export const FAQ: FaqItem[] = [
   {
     question: "O assistente de IA guarda minhas conversas?",
     answer:
-      "Não. A conversa fica apenas na janela aberta e é descartada quando você a fecha. Além disso, o assistente nunca executa uma alteração sem a sua confirmação explícita.",
+      "Sim. O assistente mantém um único chat por pessoa, que você pode limpar quando quiser; anexos ficam guardados só pelo nome. Já a montagem com a IA (“Montar com a IA”) guarda a conversa por 30 dias para você poder retomar; depois que a estrutura é criada, as mensagens são apagadas em 30 dias e o resumo do que você contou fica guardado enquanto o espaço existir, visível para você e para os administradores do espaço. Recomeçar ou descartar essa conversa apaga tudo na hora. Além disso, o assistente nunca executa uma alteração sem a sua confirmação explícita.",
   },
   {
     question: "Vocês usam cookies?",
