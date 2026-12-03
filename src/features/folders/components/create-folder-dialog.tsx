@@ -138,6 +138,7 @@ function CreateFolderDialogContent({
             onBack={backToPicker}
             onBusyChange={setBusy}
             onClose={close}
+            canBuyTopUp={canBuyTopUp}
             onUseTemplate={() => setStep("template")}
             onStartFromScratch={() => setStep("scratch")}
             onFinished={({ folderId }) => {
