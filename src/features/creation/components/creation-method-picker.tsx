@@ -21,7 +21,8 @@ import {
 } from "@/features/creation/lib/last-creation-method";
 import { useTemplateCount } from "@/features/creation/hooks/use-template-count";
 
-const METHOD_ICON: Record<CreationMethod, LucideIcon> = {
+// Shared with the chat's "no espaço yet" panel, so both show the same choices.
+export const METHOD_ICON: Record<CreationMethod, LucideIcon> = {
   scratch: FilePlus2,
   template: LayoutTemplate,
   immersion: Sparkles,
