@@ -210,8 +210,11 @@ function FolderRow({
                 <Link
                   href={`/folders/${folder.id}`}
                   aria-label={`Abrir a pasta “${folder.name}”`}
-                  // The tour spotlights the first one and follows its link.
+                  // The tour spotlights the first one and opens its board
+                  // directly (the bare URL redirects there, and the tour
+                  // would otherwise look for the board before it lands).
                   data-tour="folder-card"
+                  data-tour-href={`/folders/${folder.id}/items`}
                 >
                   <PanelRightOpen />
                 </Link>
