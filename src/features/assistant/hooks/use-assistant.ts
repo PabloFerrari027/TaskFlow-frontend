@@ -93,6 +93,18 @@ function invalidateCapturedPlaces(queryClient: QueryClient, workspaceId: string)
   queryClient.invalidateQueries({ queryKey: queryKeys.home.root() });
 }
 
+function readString(params: Record<string, unknown> | undefined, key: string): string | null {
+  const value = params?.[key];
+  return typeof value === "string" && value ? value : null;
+}
+
+function invalidateFolderCustomFields(queryClient: QueryClient, params?: Record<string, unknown>) {
+  const folderId = readString(params, "folderId");
+  queryClient.invalidateQueries({
+    queryKey: folderId ? queryKeys.customFields.all(folderId) : queryKeys.customFields.byFolderAll(),
+  });
+}
+
 /**
  * Every write tool, mapped explicitly to what it invalidates/updates —
  * deliberately not a generic "invalidate everything" fallback (per the
@@ -104,7 +116,8 @@ function applyConfirmedActionEffects(
   queryClient: QueryClient,
   workspaceId: string,
   tool: string,
-  result: unknown
+  result: unknown,
+  params?: Record<string, unknown>
 ): void {
   switch (tool) {
     case "create_workspace":
@@ -200,6 +213,61 @@ function applyConfirmedActionEffects(
     case "revoke_session":
       queryClient.invalidateQueries({ queryKey: queryKeys.sessions.all() });
       return;
+    // Custom fields: only the folder's field list (the params carry `folderId`;
+    // the result is the field itself, with no folder). Options/archive also
+    // change what the folder's items show, so item field values go stale too.
+    case "create_custom_field":
+    case "update_custom_field_details":
+      invalidateFolderCustomFields(queryClient, params);
+      return;
+    case "update_custom_field_options":
+    case "archive_custom_field":
+      invalidateFolderCustomFields(queryClient, params);
+      queryClient.invalidateQueries({ queryKey: queryKeys.items.root() });
+      return;
+    case "set_item_custom_field_value": {
+      const itemId = readString(params, "itemId");
+      if (itemId) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.items.customFieldValues(itemId) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.items.detail(itemId) });
+      }
+      // Cards/rows that show custom fields.
+      queryClient.invalidateQueries({ queryKey: queryKeys.items.bySectionAll() });
+      return;
+    }
+    case "create_automation_rule":
+    case "update_automation_rule":
+    case "toggle_automation_rule":
+    case "delete_automation_rule":
+      queryClient.invalidateQueries({ queryKey: queryKeys.automations.all(workspaceId) });
+      return;
+    case "create_dashboard_page":
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardPages.all(workspaceId) });
+      return;
+    case "update_dashboard_page":
+    case "delete_dashboard_page": {
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardPages.all(workspaceId) });
+      const pageId = readString(params, "pageId");
+      if (pageId) {
+        if (tool === "delete_dashboard_page") {
+          queryClient.removeQueries({ queryKey: queryKeys.dashboardPages.detail(pageId) });
+        } else {
+          queryClient.invalidateQueries({ queryKey: queryKeys.dashboardPages.detail(pageId) });
+        }
+      }
+      return;
+    }
+    case "add_chart":
+    case "update_chart":
+    case "delete_chart": {
+      const pageId = readString(params, "pageId");
+      if (pageId) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboardPages.detail(pageId) });
+      } else {
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboardPages.details() });
+      }
+      return;
+    }
     default:
       return;
   }
@@ -216,11 +284,13 @@ export function useConfirmPendingActionMutation(workspaceId: string) {
     }: {
       actionId: string;
       tool: string;
+      // The confirmed card's params: some results (custom fields, charts) carry no parent id.
+      params?: Record<string, unknown>;
       isCurrentSession?: boolean;
       reauth?: { password: string } | { googleIdToken: string };
     }) => assistantService.confirmPendingAction(actionId, reauth),
     onSuccess: (data, variables) => {
-      applyConfirmedActionEffects(queryClient, workspaceId, variables.tool, data.result);
+      applyConfirmedActionEffects(queryClient, workspaceId, variables.tool, data.result, variables.params);
 
       // The session that just got revoked is this browser's own — the
       // server already logged it out, so just clear local state and leave.
