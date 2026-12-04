@@ -71,6 +71,19 @@ const FIELD_LABEL: Record<string, string> = {
   search: "Busca",
   onlyMine: "Só os meus",
   audience: "Para quem",
+  fieldId: "Campo",
+  pageId: "Página",
+  chartId: "Gráfico",
+  ruleId: "Automação",
+  charts: "Gráficos",
+  chartType: "Tipo de gráfico",
+  trigger: "Quando",
+  action: "Então",
+  options: "Opções",
+  optionColors: "Cores das opções",
+  defaultValue: "Valor padrão",
+  value: "Valor",
+  enabled: "Ligada",
 };
 
 const ID_FIELD_KIND: Record<string, EntityKind> = {
@@ -104,6 +117,23 @@ export function unnamedIds(
   }
   return [...missing.values()];
 }
+
+// A custom field's `type` (backend `FIELD_TYPES`) and a chart's `chartType`.
+const FIELD_TYPE_LABEL: Record<string, string> = {
+  TEXT: "Texto",
+  NUMBER: "Número",
+  DATE: "Data",
+  SINGLE_SELECT: "Seleção única",
+  MULTI_SELECT: "Seleção múltipla",
+  CHECKBOX: "Caixa de marcação",
+  PEOPLE: "Pessoas",
+};
+const CHART_TYPE_LABEL: Record<string, string> = {
+  BAR: "Barras",
+  PIE: "Pizza",
+  LINE: "Linhas",
+  NUMBER: "Número",
+};
 
 // The capture tool's `type` (backend `CAPTURE_TYPES`).
 const CAPTURE_TYPE_LABEL: Record<string, string> = {
@@ -190,7 +220,10 @@ export function formatParamValue(field: string, value: unknown, lookup: EntityNa
     return WORKSPACE_ROLE_LABEL[value as WorkspaceRole] ?? value;
   }
   if (field === "type" && typeof value === "string") {
-    return CAPTURE_TYPE_LABEL[value] ?? value;
+    return CAPTURE_TYPE_LABEL[value] ?? FIELD_TYPE_LABEL[value] ?? value;
+  }
+  if (field === "chartType" && typeof value === "string") {
+    return CHART_TYPE_LABEL[value] ?? value;
   }
   if (field === "dueDate" && typeof value === "string") return formatDeadline(value);
   if (field === "remindAt" && typeof value === "string") return formatDateTime(value);
