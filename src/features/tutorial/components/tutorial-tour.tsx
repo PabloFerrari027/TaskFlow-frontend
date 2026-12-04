@@ -65,11 +65,11 @@ import { TOUR_STEPS, type TourStep } from "@/features/tutorial/lib/tour-steps";
 
 const SPOTLIGHT_PADDING = 6;
 const CARD_GAP = 12;
-const CARD_WIDTH = 420;
+const CARD_WIDTH = 540;
 const VIEWPORT_MARGIN = 16;
 // First guess of the card height, until the rendered card is measured (see
 // `cardHeight`) — used to keep it on screen and to decide whether to flip.
-const CARD_MAX_HEIGHT = 520;
+const CARD_MAX_HEIGHT = 600;
 
 // The picture on each chapter's card, so the parts of the tour read apart.
 const CHAPTER_ICONS: Record<string, LucideIcon> = {
@@ -84,15 +84,31 @@ const CHAPTER_ICONS: Record<string, LucideIcon> = {
 
 // How long we wait for a step's target to show up before giving up on it.
 // Steps that just navigated to a new page need real time for the route's
-// data queries to resolve; steps checked right where we already are (most
-// auto-skips, cascading through a section with no data) fail fast instead of
-// stalling the tour. A folder with many items (a ready template) took longer
-// than 2,5 s to show its board, and the whole board/item part was skipped;
-// empty accounts no longer reach those steps (the first-folder offer), so the
-// longer wait only happens when there is something to show.
+// data queries to resolve — counted from when the new page's URL is in place
+// (see `NAV_COMMIT_TIMEOUT_MS`), not from the click. Steps checked right where
+// we already are wait less, but still long enough for the rest of a page that
+// is still loading (the board shows up after the folder's tabs): with half a
+// second, a slow board made the tour skip every board and item step and land
+// back on the folder list. A step that opens the next ones (`advance: "open"`)
+// takes them along when it is missing, so a section with no data is left in
+// one go rather than one wait per step.
 const TARGET_TIMEOUT_AFTER_NAV_MS = 6000;
-const TARGET_TIMEOUT_SAME_PAGE_MS = 500;
+const TARGET_TIMEOUT_SAME_PAGE_MS = 2500;
+// How long a navigation may take to land before we start looking for the next
+// step's target. The first visit to a page can take several seconds (in
+// development the page is still being built), and counting that against the
+// target wait made the tour give up on pages that were about to show up.
+const NAV_COMMIT_TIMEOUT_MS = 30000;
 const POLL_INTERVAL_MS = 90;
+
+// Resolves once the address bar has left `from` (the navigation landed), or
+// after `timeoutMs`.
+async function waitForPathChange(from: string, timeoutMs: number, isCancelled: () => boolean) {
+  const start = Date.now();
+  while (window.location.pathname === from && !isCancelled() && Date.now() - start < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+}
 
 function findTarget(id: string): HTMLElement | null {
   const element = document.querySelector<HTMLElement>(`[data-tour="${id}"]`);
@@ -124,7 +140,15 @@ function clamp(value: number, min: number, max: number) {
 // the bottom of the screen.
 function getCardStyle(step: TourStep, rect: DOMRect | null, cardHeight: number): React.CSSProperties {
   const width = Math.min(CARD_WIDTH, window.innerWidth - VIEWPORT_MARGIN * 2);
-  if (!rect) return { width };
+  // Centred with numbers (not a translate class) so the card can glide
+  // between a centred step and one anchored next to a target.
+  if (!rect) {
+    return {
+      width,
+      left: (window.innerWidth - width) / 2,
+      top: Math.max(VIEWPORT_MARGIN, (window.innerHeight - cardHeight) / 2),
+    };
+  }
 
   const maxLeft = window.innerWidth - width - VIEWPORT_MARGIN;
   const clampLeft = (value: number) => clamp(value, VIEWPORT_MARGIN, maxLeft);
@@ -181,6 +205,11 @@ const EXAMPLE_ITEMS = [
 
 // Sections dropped together when the person declines the first folder.
 const BOARD_SECTIONS = ["example", "folder", "item"];
+// Everything that lives inside an espaço. An account with none (all of its
+// espaços left or deleted) has nothing to show there: the tour leaves it out
+// from the start instead of looking for each target, waiting and skipping —
+// that read as the tour freezing right after "Sua conta".
+const WORKSPACE_SECTIONS = ["folder-list", ...BOARD_SECTIONS, "workspace"];
 
 // A template instantiation may be queued: how long to wait for its folder.
 const INSTANTIATION_POLL_MS = 500;
@@ -233,6 +262,15 @@ function TourOverlay() {
   const [index, setIndex] = React.useState(0);
   const [phase, setPhase] = React.useState<TourPhase>("measuring");
   const [rect, setRect] = React.useState<DOMRect | null>(null);
+  // The step whose card is on screen. While the next step is being found (or
+  // its page loads) the last card stays where it is, its buttons locked, instead of the
+  // whole tour swapping to a loading screen and back — that swap made every
+  // "Próximo" flash.
+  const [shownIndex, setShownIndex] = React.useState(-1);
+  // The tour just changed page: the old spotlight points at nothing there.
+  const [leavingPage, setLeavingPage] = React.useState(false);
+  // Finding the next step is taking long enough to deserve a spinner.
+  const [slow, setSlow] = React.useState(false);
   const primaryRef = React.useRef<HTMLButtonElement>(null);
   const cardRef = React.useRef<HTMLDivElement>(null);
   const [cardHeight, setCardHeight] = React.useState(CARD_MAX_HEIGHT);
@@ -250,6 +288,9 @@ function TourOverlay() {
   // Whether we just triggered a route change to reach the current index, so
   // the target-search below knows to wait longer for the new page to load.
   const navigatingRef = React.useRef(false);
+  // The path we navigated away from, so the search can wait for the new page
+  // to land first. Null when the step changed without a navigation.
+  const navFromRef = React.useRef<string | null>(null);
 
   const step = TOUR_STEPS[index];
   const isFirst = index === 0;
@@ -266,7 +307,6 @@ function TourOverlay() {
     return clamp(i, 0, TOUR_STEPS.length - 1);
   };
   const shownSteps = TOUR_STEPS.map((_, i) => i).filter((i) => !isSkipped(i));
-  const position = shownSteps.indexOf(index) + 1;
 
   // Resets the card to its loading state as soon as the step changes, before
   // the effect below does any async work — done during render, with state
@@ -276,7 +316,14 @@ function TourOverlay() {
   if (lastResetIndex !== index) {
     setLastResetIndex(index);
     setPhase("measuring");
-    setRect(null);
+  }
+  // Only once the reset above has gone through: in the render where `index`
+  // just changed, `phase` still reads the old step's "ready", and showing the
+  // new step then put its text on the old spotlight while it was still being
+  // found.
+  else if (phase === "ready" && shownIndex !== index) {
+    setShownIndex(index);
+    setLeavingPage(false);
   }
 
   // Enters `newIndex` going forward: navigates there first if it (or an
@@ -289,6 +336,8 @@ function TourOverlay() {
     navEnteredRef.current[newIndex] = needsNav;
     if (needsNav) {
       navigatingRef.current = true;
+      navFromRef.current = window.location.pathname;
+      setLeavingPage(true);
       router.push(url as string);
     }
     setIndex(newIndex);
@@ -299,6 +348,8 @@ function TourOverlay() {
   const enterBackward = (newIndex: number, oldIndex: number) => {
     if (navEnteredRef.current[oldIndex]) {
       navigatingRef.current = true;
+      navFromRef.current = window.location.pathname;
+      setLeavingPage(true);
       router.back();
     }
     setIndex(newIndex);
@@ -309,7 +360,9 @@ function TourOverlay() {
     let hrefOverride: string | undefined;
     if (step.advance === "open") {
       const el = step.target ? findTarget(step.target) : null;
-      hrefOverride = el?.getAttribute("href") ?? el?.getAttribute("data-tour-href") ?? undefined;
+      // `data-tour-href` first: where the tour should land, when that differs
+      // from the link (a folder's bare URL redirects to its board).
+      hrefOverride = el?.getAttribute("data-tour-href") ?? el?.getAttribute("href") ?? undefined;
     }
     directionRef.current = 1;
     if (isLast) {
@@ -414,6 +467,8 @@ function TourOverlay() {
 
     const timeoutMs = navigatingRef.current ? TARGET_TIMEOUT_AFTER_NAV_MS : TARGET_TIMEOUT_SAME_PAGE_MS;
     navigatingRef.current = false;
+    const navFrom = navFromRef.current;
+    navFromRef.current = null;
 
     (async () => {
       if (step.kind === "profile-question") {
@@ -477,14 +532,21 @@ function TourOverlay() {
             : Promise.resolve(false),
         ]);
         if (cancelled) return;
-        const known = [...(knowsPerson ? ["about"] : []), ...(hasFolders ? ["example"] : [])];
+        const known = [
+          ...(knowsPerson ? ["about"] : []),
+          ...(hasFolders ? ["example"] : []),
+          ...(workspaceId ? [] : WORKSPACE_SECTIONS),
+        ];
         if (known.length > 0) setSkippedSections((previous) => new Set([...previous, ...known]));
       }
       if (!step.target) {
+        setRect(null);
         setPhase("ready");
         return;
       }
       const target = step.target;
+      if (navFrom) await waitForPathChange(navFrom, NAV_COMMIT_TIMEOUT_MS, () => cancelled);
+      if (cancelled) return;
       const el = await pollForTarget(target, timeoutMs, () => cancelled);
       if (cancelled) return;
       if (el) {
@@ -497,11 +559,18 @@ function TourOverlay() {
       }
       if (step.skipIfMissing) {
         const dir = directionRef.current;
+        // Nothing to open (no folder, no item): the steps that show what is
+        // inside can't be reached either — leave the rest of the section now.
+        if (step.advance === "open" && step.section && dir === 1) {
+          skipSections([step.section], dir);
+          return;
+        }
         const target = neighbour(index, dir);
         if (dir === 1) enterForward(target);
         else enterBackward(target, index);
         return;
       }
+      setRect(null);
       setPhase("ready");
     })();
 
@@ -510,6 +579,15 @@ function TourOverlay() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
+
+  React.useEffect(() => {
+    if (phase !== "measuring") return;
+    const timeout = window.setTimeout(() => setSlow(true), 400);
+    return () => {
+      window.clearTimeout(timeout);
+      setSlow(false);
+    };
+  }, [phase, index]);
 
   // Keeps the spotlight in sync with layout shifts while a step is on
   // screen (sidebar collapsing, window resize, scrolling the board…).
@@ -579,38 +657,49 @@ function TourOverlay() {
     }
   };
 
+  const measuring = phase !== "ready";
+  // Before any card was shown there is nothing to keep on screen.
+  if (shownIndex < 0 && measuring) {
+    return createPortal(
+      <div className="pointer-events-auto fixed inset-0 z-100">
+        <div className="absolute inset-0 bg-black/60" />
+        {slow ? (
+          <div className="fixed top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-xl bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 motion-safe:animate-in motion-safe:fade-in-0">
+            <Loader2 className="size-4 animate-spin" />
+            Carregando…
+          </div>
+        ) : null}
+      </div>,
+      document.body
+    );
+  }
+
+  const shown = measuring ? shownIndex : index;
+  const view = TOUR_STEPS[shown];
+  const viewIsFirst = shown === 0;
+  const viewIsLast = shown === TOUR_STEPS.length - 1;
+  const position = shownSteps.indexOf(shown) + 1;
   const question =
-    step.kind === "profile-question" ? PROFILE_QUESTIONS.find((q) => q.id === step.questionId) : undefined;
+    view.kind === "profile-question" ? PROFILE_QUESTIONS.find((q) => q.id === view.questionId) : undefined;
   const isLastQuestion = question?.id === PROFILE_QUESTIONS[PROFILE_QUESTIONS.length - 1].id;
   const busy = savingProfile || creatingFolder;
-  let title = step.title;
-  let description = step.description;
+  const locked = busy || measuring;
+  const spinning = busy || (measuring && slow);
+  let title = view.title;
+  let description = view.description;
   if (question) {
     title = question.title;
     description = question.hint;
-  } else if (step.kind === "first-folder") {
+  } else if (view.kind === "first-folder") {
     title = folderProposal ? "Que tal começar por esta pasta?" : "Vamos usar uma pasta de exemplo?";
     description = folderProposal
       ? "Pelo que você contou, este é um bom começo. Dá para mudar tudo depois."
       : "Você ainda não tem nenhuma pasta. Com uma de exemplo, dá para ver o quadro e um item por dentro.";
   }
 
-  if (phase === "measuring") {
-    return createPortal(
-      <div className="pointer-events-auto fixed inset-0 z-100">
-        <div className="absolute inset-0 bg-black/60" />
-        <div className="fixed top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-xl bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10">
-          <Loader2 className="size-4 animate-spin" />
-          Carregando…
-        </div>
-      </div>,
-      document.body
-    );
-  }
-
   // "Sobre você" and the first-folder offer are conversations, not pointers
   // at the screen: a roomy card of their own, big enough to read and tap.
-  if (question || step.kind === "first-folder") {
+  if (question || view.kind === "first-folder") {
     const questionNumber = question ? PROFILE_QUESTIONS.indexOf(question) + 1 : 0;
     const HeaderIcon = question ? Sparkles : FolderPlus;
     return createPortal(
@@ -622,13 +711,20 @@ function TourOverlay() {
           aria-labelledby="tour-title"
           aria-describedby="tour-description"
           onKeyDown={trapFocus}
-          className="relative max-h-[calc(100vh-2rem)] w-full max-w-xl space-y-6 overflow-y-auto rounded-2xl bg-popover p-6 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 sm:p-8"
+          aria-busy={measuring}
+          className={cn(
+            "relative isolate max-h-[calc(100vh-2rem)] w-full max-w-2xl space-y-7 overflow-y-auto rounded-3xl bg-popover p-6 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 sm:p-10 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95"
+          )}
         >
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 bg-linear-to-b from-primary/10 to-transparent"
+          />
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label="Fechar tour"
-            className="absolute top-4 right-4"
+            className="absolute top-5 right-5"
             onClick={() => closeTour("skipped")}
           >
             <X />
@@ -636,8 +732,8 @@ function TourOverlay() {
 
           <div className="space-y-4 pr-8">
             <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <HeaderIcon className="size-5" />
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary ring-1 ring-primary/20">
+                <HeaderIcon className="size-6" />
               </span>
               <div className="min-w-0 flex-1 space-y-1.5">
                 <p className="text-sm font-medium text-primary">
@@ -656,10 +752,10 @@ function TourOverlay() {
               </div>
             </div>
             <div className="space-y-2">
-              <h2 id="tour-title" className="text-2xl font-semibold tracking-tight">
+              <h2 id="tour-title" className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
                 {title}
               </h2>
-              <p id="tour-description" className="text-base text-muted-foreground">
+              <p id="tour-description" className="text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg">
                 {description}
               </p>
             </div>
@@ -725,18 +821,18 @@ function TourOverlay() {
             </div>
           )}
 
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:items-center sm:justify-between">
             <Button
               variant="ghost"
               size="lg"
               className="text-muted-foreground"
               onClick={question ? finishQuestions : () => skipSections(BOARD_SECTIONS, 1)}
-              disabled={busy}
+              disabled={locked}
             >
               {question ? "Pular perguntas" : "Agora não"}
             </Button>
             <div className="flex gap-2 sm:justify-end">
-              <Button variant="outline" size="lg" className="flex-1 sm:flex-none" onClick={back} disabled={busy}>
+              <Button variant="outline" size="lg" className="flex-1 sm:flex-none" onClick={back} disabled={locked}>
                 Voltar
               </Button>
               <Button
@@ -744,10 +840,10 @@ function TourOverlay() {
                 size="lg"
                 className="flex-1 sm:flex-none"
                 onClick={!question ? createFirstFolder : isLastQuestion ? finishQuestions : next}
-                disabled={busy}
+                disabled={locked}
               >
-                {busy ? <Loader2 className="animate-spin" /> : null}
-                {step.kind === "first-folder" ? "Criar esta pasta" : isLastQuestion ? "Salvar e continuar" : "Próximo"}
+                {spinning ? <Loader2 className="animate-spin" /> : null}
+                {view.kind === "first-folder" ? "Criar esta pasta" : isLastQuestion ? "Salvar e continuar" : "Próximo"}
               </Button>
             </div>
           </div>
@@ -757,22 +853,23 @@ function TourOverlay() {
     );
   }
 
-  const ChapterIcon = CHAPTER_ICONS[step.chapter] ?? Sparkles;
+  const ChapterIcon = CHAPTER_ICONS[view.chapter] ?? Sparkles;
+  const spotlight = leavingPage ? null : rect;
 
   return createPortal(
     <div className="pointer-events-auto fixed inset-0 z-100">
       {/* Also swallows clicks so the page underneath can't be used mid-tour. */}
-      <div className={cn("absolute inset-0", !rect && "bg-black/60")} />
+      <div className={cn("absolute inset-0", !spotlight && "bg-black/60")} />
 
-      {rect ? (
+      {spotlight ? (
         <div
           aria-hidden
           className="pointer-events-none fixed rounded-lg ring-2 ring-primary shadow-[0_0_0_9999px_rgba(0,0,0,0.6)] motion-safe:transition-all motion-safe:duration-200"
           style={{
-            top: rect.top - SPOTLIGHT_PADDING,
-            left: rect.left - SPOTLIGHT_PADDING,
-            width: rect.width + SPOTLIGHT_PADDING * 2,
-            height: rect.height + SPOTLIGHT_PADDING * 2,
+            top: spotlight.top - SPOTLIGHT_PADDING,
+            left: spotlight.left - SPOTLIGHT_PADDING,
+            width: spotlight.width + SPOTLIGHT_PADDING * 2,
+            height: spotlight.height + SPOTLIGHT_PADDING * 2,
           }}
         />
       ) : null}
@@ -783,18 +880,24 @@ function TourOverlay() {
         aria-labelledby="tour-title"
         aria-describedby="tour-description"
         onKeyDown={trapFocus}
+        aria-busy={measuring}
         className={cn(
-          "fixed max-h-[calc(100vh-2rem)] space-y-5 overflow-y-auto rounded-2xl bg-popover p-6 text-popover-foreground shadow-2xl ring-1 ring-foreground/10",
-          !rect && "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+          // Stays mounted from step to step: it glides to the next spot
+          // instead of vanishing and popping in again.
+          "fixed isolate max-h-[calc(100vh-2rem)] space-y-6 overflow-y-auto rounded-3xl bg-popover p-6 text-popover-foreground shadow-2xl ring-1 ring-foreground/10 sm:p-8 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:transition-[top,left] motion-safe:duration-300 motion-safe:ease-out"
         )}
         ref={cardRef}
-        style={getCardStyle(step, rect, cardHeight)}
+        style={getCardStyle(view, rect, cardHeight)}
       >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-32 bg-linear-to-b from-primary/10 to-transparent"
+        />
         <Button
           variant="ghost"
           size="icon-sm"
           aria-label="Fechar tour"
-          className="absolute top-4 right-4"
+          className="absolute top-5 right-5"
           onClick={() => closeTour("skipped")}
         >
           <X />
@@ -802,12 +905,12 @@ function TourOverlay() {
 
         <div className="space-y-4 pr-8">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <ChapterIcon className="size-5" />
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary ring-1 ring-primary/20">
+              <ChapterIcon className="size-6" />
             </span>
             <div className="min-w-0 flex-1 space-y-1.5">
               <p className="text-sm font-medium text-primary">
-                {step.chapter}
+                {view.chapter}
                 <span className="font-normal text-muted-foreground">
                   {" · "}
                   {position} de {shownSteps.length}
@@ -822,28 +925,28 @@ function TourOverlay() {
             </div>
           </div>
           <div className="space-y-2">
-            <h2 id="tour-title" className="text-xl font-semibold tracking-tight">
+            <h2 id="tour-title" className="text-2xl font-semibold tracking-tight text-balance">
               {title}
             </h2>
-            <p id="tour-description" className="text-[15px] leading-relaxed text-muted-foreground">
+            <p id="tour-description" className="text-base leading-relaxed text-pretty text-muted-foreground">
               {description}
             </p>
           </div>
         </div>
 
-        {step.details ? (
-          <ul className="space-y-2.5 rounded-xl bg-muted/50 p-4 text-[15px] leading-snug">
-            {step.details.map((detail) => (
+        {view.details ? (
+          <ul className="space-y-3 rounded-2xl border bg-muted/40 p-5 text-base leading-snug">
+            {view.details.map((detail) => (
               <li key={detail} className="flex gap-2.5">
-                <CircleCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+                <CircleCheck className="mt-0.5 size-5 shrink-0 text-primary" />
                 <span>{detail}</span>
               </li>
             ))}
           </ul>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {isLast ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+          {viewIsLast ? (
             <Button variant="ghost" size="lg" className="text-muted-foreground" asChild>
               <Link href="/tutorial" onClick={() => closeTour("completed")}>
                 Ver tutorial
@@ -855,12 +958,12 @@ function TourOverlay() {
             </Button>
           )}
           <div className="flex items-center gap-2">
-            {!isFirst ? (
-              <Button variant="outline" size="lg" onClick={back}>
+            {!viewIsFirst ? (
+              <Button variant="outline" size="lg" onClick={back} disabled={measuring}>
                 Voltar
               </Button>
             ) : null}
-            {isLast ? (
+            {viewIsLast ? (
               // The way forward after the tour is a conversation: the chat
               // already knows what the person answered in "Sobre você".
               <Button
@@ -874,8 +977,9 @@ function TourOverlay() {
                 <Sparkles /> Conversar agora
               </Button>
             ) : (
-              <Button ref={primaryRef} size="lg" onClick={next}>
-                {isFirst ? "Começar" : "Próximo"}
+              <Button ref={primaryRef} size="lg" onClick={next} disabled={measuring}>
+                {measuring && slow ? <Loader2 className="animate-spin" /> : null}
+                {viewIsFirst ? "Começar" : "Próximo"}
               </Button>
             )}
           </div>

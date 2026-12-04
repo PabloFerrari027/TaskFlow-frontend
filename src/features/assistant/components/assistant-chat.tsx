@@ -70,6 +70,7 @@ import type {
   ConfirmedActionSummary,
   PendingActionLocalStatus,
 } from "@/features/assistant/types";
+import { AssistantWorkspaceSetup } from "@/features/assistant/components/assistant-workspace-setup";
 
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -812,7 +813,9 @@ export function AssistantChat() {
         ) : (
           <>
             <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-4">
-              {!workspace ? null : !assistantEnabled ? (
+              {!workspace ? (
+                <AssistantWorkspaceSetup />
+              ) : !assistantEnabled ? (
                 <div className="rounded-lg border border-border/60 p-4">
                   <WorkspaceAssistantSettingsPanel
                     workspace={workspace}
