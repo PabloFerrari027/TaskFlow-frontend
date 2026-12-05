@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, ListTree, Pencil, Plus, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, ListTree, Pencil, PenLine, Plus, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -16,6 +16,7 @@ import {
 import { CUSTOM_FIELD_TYPE_LABEL } from "@/features/custom-fields/schemas";
 import { CreateCustomFieldDialog } from "@/features/custom-fields/components/create-custom-field-dialog";
 import { EditOptionsDialog } from "@/features/custom-fields/components/edit-options-dialog";
+import { RenameFieldDialog } from "@/features/custom-fields/components/rename-field-dialog";
 import { OptionChip } from "@/features/custom-fields/components/option-chip";
 import { getOptionColor } from "@/features/custom-fields/lib/option-colors";
 import { activeFolderFields, reorderIds } from "@/lib/field-roles";
@@ -55,6 +56,7 @@ export function CustomFieldsList({
   const fields = React.useMemo(() => activeFolderFields(allDefinitions ?? []), [allDefinitions]);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editingField, setEditingField] = React.useState<CustomFieldDefinition | null>(null);
+  const [renamingField, setRenamingField] = React.useState<CustomFieldDefinition | null>(null);
 
   return (
     <div className="space-y-4">
@@ -139,6 +141,15 @@ export function CustomFieldsList({
                   >
                     <ArrowDown />
                   </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Renomear campo"
+                    title="Renomear campo"
+                    onClick={() => setRenamingField(definition)}
+                  >
+                    <PenLine />
+                  </Button>
                   {canEditOptions(definition) ? (
                     <Button
                       variant="ghost"
@@ -158,6 +169,15 @@ export function CustomFieldsList({
       )}
 
       <CreateCustomFieldDialog folderId={folderId} open={createOpen} onOpenChange={setCreateOpen} />
+      {renamingField ? (
+        <RenameFieldDialog
+          key={renamingField.id}
+          folderId={folderId}
+          definition={renamingField}
+          open={Boolean(renamingField)}
+          onOpenChange={(open) => !open && setRenamingField(null)}
+        />
+      ) : null}
       {editingField ? (
         <EditOptionsDialog
           key={editingField.id}
