@@ -4,10 +4,10 @@ Estado atual. Contrato do backend: `API.md`, seção 10 "Custom Fields" e "Pasta
 
 ## O que o usuário vê
 
-Cada pasta tem uma **lista única de campos**, na ordem e com o nome que a pasta definir. Os campos nativos do item (status/etapa, prioridade, responsável, prazo, início, marco, estimativa, pontos, duração) e os campos personalizados comuns aparecem juntos. Cada campo nativo tem um **papel** (`FieldRole`); o campo comum não tem papel.
+Cada pasta tem uma **lista única de campos**, na ordem e com o nome que a pasta definir. Os campos nativos do item (status/etapa, prioridade, responsável, prazo, início, marco, estimativa, pontos) e os campos personalizados comuns aparecem juntos. Cada campo nativo tem um **papel** (`FieldRole`); o campo comum não tem papel. Duração (`DURATION`) é um **tipo** de campo comum, não um papel.
 
-- **Configurar campos** (`custom-fields-list.tsx`, em Configurações da pasta): lista única com dica por papel (`ROLE_HINT`), setas para reordenar (`PUT /folders/:id/custom-fields/order`), Renomear (`PATCH /custom-fields/:id/details`), Editar opções (comuns de seleção e PRIORITY; em PRIORITY não se adiciona nem remove, e toda opção precisa de nome) e **Tirar da pasta**.
-- **Tirar/devolver:** tirar um campo com papel mostra antes os dependentes (visões salvas, gráficos, recorrências) e exige confirmação; o campo vai para a seção "Campos tirados da pasta" (arquivados, sem `itemId`) com o botão Devolver. Campos com papel exigem os dependentes carregados, então o botão fica desabilitado sem conexão.
+- **Configurar campos** (`custom-fields-list.tsx`, na aba **Campos** da pasta): lista única com dica por papel (`ROLE_HINT`), setas para reordenar (`PUT /folders/:id/custom-fields/order`), Renomear (`PATCH /custom-fields/:id/details`), Editar opções (comuns de seleção e PRIORITY; em PRIORITY não se adiciona nem remove, e toda opção precisa de nome) e **Tirar da pasta**.
+- **Tirar/devolver:** tirar um campo com papel mostra antes os dependentes (visões salvas, gráficos, recorrências, automações e formulários) e exige confirmação; o campo vai para a seção "Campos tirados da pasta" (arquivados, sem `itemId`) com o botão Devolver. Campos com papel exigem os dependentes carregados, então o botão fica desabilitado sem conexão.
 - **Detalhe do item** (`item-fields-list.tsx`): a mesma lista, no painel e na página, na ordem da pasta. "Mais detalhes" guarda só a estrutura (não campos). Enquanto as definições faltam ou falham, `folderFieldRows` devolve linhas de fallback (`ROLE_FALLBACK_LABELS`) para os campos nativos não sumirem.
 - **Criação, cartão, tabela, filtros, subitens e cronograma** respeitam os papéis presentes (abaixo).
 
@@ -16,7 +16,8 @@ Cada pasta tem uma **lista única de campos**, na ordem e com o nome que a pasta
 - Papel **ausente** = existe uma definição com o papel e `archived: true`. Papel **sem definição** = **presente** (carregamento, erro ou pasta ainda não migrada).
 - `hasRole(defs, role)` e `roleField(defs, role)` (`src/lib/field-roles.ts`) são a fonte da verdade; os componentes chamam o hook de campos uma vez por coluna/lista (TanStack deduplica).
 - Papel ausente **não aparece e nunca é enviado**:
-  - `item-form-dialog`: prazo, prioridade e responsável somem e não vão no corpo (spread condicional, sem chaves `null`/`undefined`); no edit, desvincular responsável só com ASSIGNEE presente; o toggle "Coluna e responsável" vira "Coluna" sem ASSIGNEE.
+  - `item-form-dialog`: prazo, prioridade e responsável somem e não vão no corpo (spread condicional, sem chaves `null`/`undefined`); no edit, desvincular responsável só com ASSIGNEE presente; o toggle "Mais campos" (coluna e responsável) vira "Coluna" sem ASSIGNEE.
+  - `recurring-item-dialog` e `intake-form-dialog`: responsável, prioridade e prazo (e os destinos de prioridade/prazo das perguntas) só aparecem e são enviados com o papel presente, com o nome e as opções da pasta.
   - `item-card-item`: omite marco, prioridade, início, prazo, estimativa, responsável e seletor de etapa conforme o papel.
   - `item-table`: colunas condicionais, cabeçalhos pelo nome da definição, `colSpan` dinâmico.
   - Subitens: avatar e seletor de etapa só com ASSIGNEE/STATUS presentes.
@@ -36,12 +37,14 @@ Cada pasta tem uma **lista única de campos**, na ordem e com o nome que a pasta
 
 ## Offline
 
-Mutações de campo com papel nunca entram na fila offline: editar opções (PRIORITY) rejeita offline e arquivar exige confirmação do servidor (`{definitionId, confirm}`). Campos comuns seguem o comportamento anterior.
+Arquivar um campo com papel exige confirmação do servidor (`{definitionId, confirm}`) e editar opções de PRIORITY rejeita offline: nenhum dos dois entra na fila. Renomear, reordenar e devolver pausam offline e rodam ao reconectar. Campos comuns seguem o comportamento anterior.
+
+Arquivar/devolver invalida toda a raiz de itens (`queryKeys.items.root()`), para cards, detalhe, timeline, subitens e valores de campos refletirem a mudança.
 
 ## Limitações conhecidas
 
 - Visibilidade em cartão e tabela = papel presente; não há flag por campo nesta fase.
 - Campos de item (`itemId` preenchido) são ignorados nesta fase.
-- Textos de dica por papel (`ROLE_HINT`) e "Campo tirado da pasta." são redação do implementador; revisar com produto.
+- Textos de dica por papel (`ROLE_HINT`) e "Campo tirado da pasta." e "Campo devolvido à pasta." são redação do implementador; revisar com produto.
 - O rótulo de STATUS fica "Status" em cabeçalho e filtro (fallback atual), não "Etapa".
 - Sem verificação visual no navegador nas tasks desta fase.

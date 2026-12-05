@@ -15,7 +15,7 @@ O backend passou a tratar os campos nativos do item (prioridade, prazo, respons�
 - **Papel sem definição = presente.** Papel ausente é só uma definição com `archived: true`. Sem definição (carregando, erro, pasta não migrada) o campo aparece, com rótulo de fallback, para nada sumir por engano.
 - **Visibilidade em cartão e tabela = papel presente.** Não há flag por campo nesta fase; quem decide é a pasta, tirando ou devolvendo o campo.
 - **Papel ausente nunca é enviado.** Formulários omitem a chave; filtros efetivos ignoram critérios do papel; salvar uma visão grava só os filtros efetivos (o back daria 422 de outra forma).
-- **Papel nunca vai para a fila offline.** Opções de PRIORITY e arquivar exigem o servidor.
+- **Offline.** Arquivar um campo com papel e editar opções de PRIORITY nunca entram na fila (exigem o servidor). Renomear, reordenar e devolver pausam offline e rodam ao reconectar.
 - **Campos de item (`itemId`) ficam para a fase 4.** São ignorados aqui.
 
 ## Alternativas consideradas

@@ -684,8 +684,8 @@ export const TUTORIAL_GUIDES: TutorialGuide[] = [
           "Clicar num item abre um painel lateral sem tirar você do quadro. Existe também a página cheia do item, com o mesmo conteúdo. Nele, de cima para baixo:",
         bullets: [
           "Título e descrição, editáveis no próprio lugar.",
-          "Etapa, Prazo, Responsável e Prioridade, numa lista. Ao trocar, o valor é salvo na hora.",
-          "“Mais detalhes” (fechado até você abrir): coluna, quem acompanha, início, marco, estimativa, campos extras, dependências, aprovações e tempo.",
+          "Lista única de campos, na ordem definida na aba Campos da pasta (Etapa, Prazo, Responsável, Prioridade e os campos extras). Ao trocar, o valor é salvo na hora.",
+          "“Mais detalhes” (fechado até você abrir): coluna, dependências, aprovações, tempo e quem criou. Os campos ficam na lista acima, configurados na aba Campos.",
           "Subitens: use “Adicionar” para criar; clicar num subitem abre o painel dele.",
           "Anexos e comentários.",
           "“Histórico” (fechado até você abrir), sempre por último.",
@@ -1196,7 +1196,7 @@ export const TUTORIAL_GUIDES: TutorialGuide[] = [
   {
     id: "custom-fields",
     group: "advanced",
-    title: "Campos extras",
+    title: "Campos da pasta",
     summary: "Acrescente informações próprias aos itens de uma pasta, do jeito da sua equipe.",
     icon: SlidersHorizontal,
     audience: "Criar e editar: Proprietário e Administrador. Preencher: quem edita itens.",
@@ -1204,7 +1204,7 @@ export const TUTORIAL_GUIDES: TutorialGuide[] = [
       {
         heading: "Criar um campo",
         steps: [
-          "Na pasta, abra a aba Campos extras e clique em “Novo campo”.",
+          "Na pasta, abra a aba Campos e clique em “Novo campo”.",
           "Dê um nome (mínimo de 2 caracteres) e escolha o tipo.",
           "Nos tipos de seleção, informe pelo menos uma opção.",
         ],
@@ -1238,7 +1238,7 @@ export const TUTORIAL_GUIDES: TutorialGuide[] = [
     ],
     faq: [
       {
-        question: "Não vejo a aba Campos extras, ou o botão “Novo campo”.",
+        question: "Não vejo a aba Campos, ou o botão “Novo campo”.",
         answer:
           "Gerenciar campos exige o papel de Proprietário ou Administrador no espaço.",
       },
