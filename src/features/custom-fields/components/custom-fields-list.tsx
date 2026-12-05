@@ -56,7 +56,7 @@ const ROLE_HINT: Record<FieldRole, string> = {
 
 // Opções editáveis: comuns de seleção e a PRIORITY (outros papéis têm opções fixas no servidor).
 function canEditOptions(definition: CustomFieldDefinition) {
-  if (definition.role === null) return SELECT_TYPES.includes(definition.type);
+  if (definition.role == null) return SELECT_TYPES.includes(definition.type);
   return definition.role === "PRIORITY";
 }
 
