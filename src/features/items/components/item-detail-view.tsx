@@ -7,15 +7,8 @@ import { ErrorState } from "@/components/shared/error-state";
 import { FoldedSection } from "@/components/shared/folded-section";
 import { MemberAvatar, MemberIdLabel } from "@/components/shared/member-avatar";
 import { useItemQuery } from "@/features/items/hooks/use-items";
-import { ItemStatusSelect } from "@/features/items/components/item-status-select";
 import { ItemSectionSelect } from "@/features/items/components/item-section-select";
-import { ItemPrioritySelect } from "@/features/items/components/item-priority-select";
-import { ItemDueDateInput } from "@/features/items/components/item-due-date-input";
-import { ItemAssigneesField } from "@/features/items/components/item-assignees-field";
-import {
-  ItemEstimateFields,
-  ItemScheduleFields,
-} from "@/features/items/components/item-planning-fields";
+import { ItemFieldsList } from "@/features/items/components/item-fields-list";
 import {
   ItemDescriptionField,
   ItemTitleField,
@@ -26,22 +19,11 @@ import { ItemTimeSection } from "@/features/time-tracking/components/item-time-s
 import { ItemApprovalsSection } from "@/features/approvals/components/item-approvals-section";
 import { AttachmentsSection } from "@/features/items/components/attachments-section";
 import { ItemCoverBanner } from "@/features/items/components/item-cover";
-import { ParticipantsSection } from "@/features/items/components/participants-section";
 import { CommentComposer } from "@/features/comments/components/comment-composer";
 import { CommentList } from "@/features/comments/components/comment-list";
 import { ItemActivitySection } from "@/features/activity/components/item-activity-section";
-import { ItemCustomFieldValuesEditor } from "@/features/custom-fields/components/item-custom-field-values-editor";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
 import { cn } from "@/lib/utils";
-
-/** One "label → value" line of the properties list (Notion/Linear style). */
-function PropertyRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <div className="min-w-0 max-w-sm">{children}</div>
-    </div>
-  );
-}
 
 // Shared by the full-screen item page and the side panel. One reading column
 // in both: title, the few properties everyone uses, then the rest folded away.
@@ -55,6 +37,7 @@ export function ItemDetailView({
   layout?: "grid" | "stacked";
 }) {
   const itemQuery = useItemQuery(itemId);
+  const { hasRole } = useFolderFieldRoles(folderId);
 
   if (itemQuery.isLoading) {
     return (
@@ -81,28 +64,11 @@ export function ItemDetailView({
         <ItemDescriptionField folderId={folderId} itemId={item.id} description={item.description} />
       </div>
 
-      <div className="divide-y border-y" data-tour="item-fields">
-        <PropertyRow label="Etapa">
-          <ItemStatusSelect item={item} />
-        </PropertyRow>
-        <PropertyRow label="Prazo">
-          <ItemDueDateInput itemId={item.id} dueDate={item.dueDate} dueDateHasTime={item.dueDateHasTime} />
-        </PropertyRow>
-        <PropertyRow label="Responsável">
-          <ItemAssigneesField
-            folderId={folderId}
-            itemId={item.id}
-            assigneeIds={item.assigneeIds ?? (item.assigneeId ? [item.assigneeId] : [])}
-          />
-        </PropertyRow>
-        <PropertyRow label="Prioridade">
-          <ItemPrioritySelect itemId={item.id} priority={item.priority} />
-        </PropertyRow>
-      </div>
+      <ItemFieldsList folderId={folderId} item={item} />
 
       <FoldedSection
         title="Mais detalhes"
-        hint="Coluna, quem acompanha, início, tempo estimado, campos extras e mais"
+        hint="Coluna, dependências, aprovações, tempo e quem criou"
       >
         <div className="space-y-1.5">
           <p className="text-sm font-medium">Coluna</p>
@@ -112,22 +78,14 @@ export function ItemDetailView({
           </p>
         </div>
         <Separator />
-        <ParticipantsSection folderId={folderId} itemId={item.id} participantIds={item.participantIds} />
-        <Separator />
-        <ItemScheduleFields item={item} />
-        <Separator />
-        <ItemEstimateFields key={`${item.estimateMinutes}:${item.storyPoints}`} item={item} />
-        <Separator />
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium">Campos extras</p>
-          <ItemCustomFieldValuesEditor folderId={folderId} itemId={item.id} />
-        </div>
-        <Separator />
         <ItemDependenciesSection folderId={folderId} itemId={item.id} />
         <Separator />
         <ItemApprovalsSection folderId={folderId} itemId={item.id} />
         <Separator />
-        <ItemTimeSection itemId={item.id} estimateMinutes={item.estimateMinutes} />
+        <ItemTimeSection
+          itemId={item.id}
+          estimateMinutes={hasRole("ESTIMATE") ? item.estimateMinutes : null}
+        />
         <Separator />
         <div className="space-y-1.5">
           <p className="text-sm font-medium">Criado por</p>

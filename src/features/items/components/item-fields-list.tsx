@@ -1,0 +1,122 @@
+"use client";
+
+import * as React from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { activeFolderFields } from "@/lib/field-roles";
+import {
+  useFolderFieldRoles,
+  useItemCustomFieldValuesQuery,
+  useSetItemCustomFieldValueMutation,
+} from "@/features/custom-fields/hooks/use-custom-fields";
+import { ItemCustomFieldValueInput } from "@/features/custom-fields/components/item-custom-field-value-input";
+import { ItemStatusSelect } from "@/features/items/components/item-status-select";
+import { ItemPrioritySelect } from "@/features/items/components/item-priority-select";
+import { ItemDueDateInput } from "@/features/items/components/item-due-date-input";
+import { ItemAssigneesField } from "@/features/items/components/item-assignees-field";
+import { ParticipantsSection } from "@/features/items/components/participants-section";
+import {
+  ItemEstimateField,
+  ItemMilestoneField,
+  ItemStartDateField,
+  ItemStoryPointsField,
+} from "@/features/items/components/item-planning-fields";
+import type { CustomFieldDefinition } from "@/types/custom-field";
+import type { Item } from "@/types/item";
+
+/** One "label → value" line of the properties list (Notion/Linear style). */
+function PropertyRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <div className="min-w-0 max-w-sm">{children}</div>
+    </div>
+  );
+}
+
+// One list with the folder's fields (roles + common ones), in the folder's
+// order and with the folder's names. A role that was taken out of the folder
+// has an archived definition and simply doesn't show up here.
+export function ItemFieldsList({ folderId, item }: { folderId: string; item: Item }) {
+  const { fields, isLoading, hasRole } = useFolderFieldRoles(folderId);
+  const valuesQuery = useItemCustomFieldValuesQuery(item.id);
+  const setValueMutation = useSetItemCustomFieldValueMutation(item.id);
+
+  if (isLoading || valuesQuery.isLoading) {
+    return (
+      <div className="space-y-2 border-y py-3" data-tour="item-fields">
+        <Skeleton className="h-8 w-full" />
+        <Skeleton className="h-8 w-full" />
+        <Skeleton className="h-8 w-full" />
+      </div>
+    );
+  }
+
+  function renderEditor(definition: CustomFieldDefinition): React.ReactNode {
+    switch (definition.role) {
+      case "STATUS":
+        return <ItemStatusSelect item={item} />;
+      case "DUE_DATE":
+        return (
+          <ItemDueDateInput
+            itemId={item.id}
+            dueDate={item.dueDate}
+            dueDateHasTime={item.dueDateHasTime}
+          />
+        );
+      case "ASSIGNEE":
+        return (
+          <ItemAssigneesField
+            folderId={folderId}
+            itemId={item.id}
+            assigneeIds={item.assigneeIds ?? (item.assigneeId ? [item.assigneeId] : [])}
+          />
+        );
+      case "PRIORITY":
+        return <ItemPrioritySelect itemId={item.id} folderId={folderId} priority={item.priority} />;
+      case "PARTICIPANTS":
+        return (
+          <ParticipantsSection
+            folderId={folderId}
+            itemId={item.id}
+            participantIds={item.participantIds}
+            showTitle={false}
+          />
+        );
+      case "START_DATE":
+        return (
+          <ItemStartDateField item={item} maxDate={hasRole("DUE_DATE") ? item.dueDate : null} />
+        );
+      case "MILESTONE":
+        return <ItemMilestoneField item={item} />;
+      case "ESTIMATE":
+        return <ItemEstimateField key={item.estimateMinutes} item={item} />;
+      case "STORY_POINTS":
+        return <ItemStoryPointsField key={item.storyPoints} item={item} />;
+      default: {
+        const existing = valuesQuery.data?.find((v) => v.fieldDefinitionId === definition.id);
+        return (
+          <ItemCustomFieldValueInput
+            key={`${item.id}-${definition.id}`}
+            folderId={folderId}
+            definition={definition}
+            value={existing?.value ?? null}
+            isSaving={setValueMutation.isPending}
+            onSave={(value) =>
+              setValueMutation.mutate({ definitionId: definition.id, payload: { value } })
+            }
+          />
+        );
+      }
+    }
+  }
+
+  return (
+    <div className="divide-y border-y" data-tour="item-fields">
+      {activeFolderFields(fields).map((definition) => (
+        <PropertyRow key={definition.id} label={definition.name}>
+          {renderEditor(definition)}
+        </PropertyRow>
+      ))}
+    </div>
+  );
+}

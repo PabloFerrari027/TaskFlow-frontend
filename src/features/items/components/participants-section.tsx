@@ -27,10 +27,13 @@ export function ParticipantsSection({
   folderId,
   itemId,
   participantIds,
+  showTitle = true,
 }: {
   folderId: string;
   itemId: string;
   participantIds: string[];
+  /** Off when used as a row of the fields list (the row carries the label). */
+  showTitle?: boolean;
 }) {
   const { userId: currentUserId } = useAuth();
   const { userIds } = useAssignableMembers(folderId);
@@ -41,7 +44,7 @@ export function ParticipantsSection({
 
   return (
     <div className="space-y-1.5">
-      <p className="text-sm font-medium">Quem acompanha</p>
+      {showTitle ? <p className="text-sm font-medium">Quem acompanha</p> : null}
 
       {participantIds.length === 0 ? (
         <p className="text-sm text-muted-foreground">Ninguém acompanha este item</p>
