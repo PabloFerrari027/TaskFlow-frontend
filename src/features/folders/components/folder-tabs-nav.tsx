@@ -74,7 +74,7 @@ export function FolderTabsNav({
     },
     {
       href: `${base}/custom-fields`,
-      label: "Campos extras",
+      label: "Campos",
       hint: "Crie campos próprios para guardar mais informações em cada item, como cliente ou valor.",
     },
     ...(showAutomations

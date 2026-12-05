@@ -214,7 +214,7 @@ export const TOUR_STEPS: TourStep[] = [
       "Itens: o quadro, com uma coluna por etapa do fluxo.",
       "Lembretes: o que volta sozinho em datas fixas, como uma conta todo mês.",
       "Pessoas: quem tem acesso à pasta e os convites.",
-      "Em “Mais” ficam Estatísticas, Atividade, Campos extras, Lixeira e Configurações.",
+      "Em “Mais” ficam Estatísticas, Atividade, Campos, Lixeira e Configurações.",
       "Editar, mover ou arquivar a pasta fica no botão “Opções da pasta”, ao lado do nome.",
     ],
   },
