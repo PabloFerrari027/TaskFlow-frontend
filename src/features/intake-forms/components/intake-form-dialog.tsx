@@ -22,12 +22,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
+import { roleLabel } from "@/lib/field-roles";
 import { AssigneeSelect } from "@/features/items/components/assignee-select";
 import { SectionSelect } from "@/features/items/components/section-select";
 import {
   useCreateIntakeFormMutation,
   useUpdateIntakeFormMutation,
 } from "@/features/intake-forms/hooks/use-intake-forms";
+import type { FieldRole } from "@/types/custom-field";
 import type {
   IntakeFieldTarget,
   IntakeFieldType,
@@ -53,11 +56,15 @@ const TARGET_LABEL: Record<IntakeFieldTarget | "none", string> = {
 };
 
 // What each target accepts (backend `form-fields.ts`).
-function targetsFor(type: IntakeFieldType): (IntakeFieldTarget | "none")[] {
+// Destinos de papéis ausentes na pasta não são oferecidos.
+function targetsFor(
+  type: IntakeFieldType,
+  hasRole: (role: FieldRole) => boolean = () => true
+): (IntakeFieldTarget | "none")[] {
   const targets: (IntakeFieldTarget | "none")[] = ["none", "description"];
   if (type === "TEXT" || type === "LONG_TEXT") targets.push("title");
-  if (type === "DATE") targets.push("dueDate");
-  if (type === "SELECT") targets.push("priority");
+  if (type === "DATE" && hasRole("DUE_DATE")) targets.push("dueDate");
+  if (type === "SELECT" && hasRole("PRIORITY")) targets.push("priority");
   return targets;
 }
 
@@ -108,6 +115,8 @@ export function IntakeFormDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const createMutation = useCreateIntakeFormMutation(folderId);
+  const { hasRole, roleField } = useFolderFieldRoles(folderId);
+  const showAssignee = hasRole("ASSIGNEE");
   const updateMutation = useUpdateIntakeFormMutation(folderId);
   const [name, setName] = React.useState(form?.name ?? "");
   const [description, setDescription] = React.useState(form?.description ?? "");
@@ -132,7 +141,7 @@ export function IntakeFormDialog({
           return change.mapsTo && change.mapsTo === field.mapsTo ? { ...field, mapsTo: undefined } : field;
         }
         const next = { ...field, ...change };
-        if (next.mapsTo && !targetsFor(next.type).includes(next.mapsTo)) next.mapsTo = undefined;
+        if (next.mapsTo && !targetsFor(next.type, hasRole).includes(next.mapsTo)) next.mapsTo = undefined;
         // The title answer is always required.
         if (next.mapsTo === "title") next.required = true;
         return next;
@@ -164,7 +173,9 @@ export function IntakeFormDialog({
         type: field.type,
         required: field.required,
         ...(options ? { options } : {}),
-        ...(field.mapsTo ? { mapsTo: field.mapsTo } : {}),
+        ...(field.mapsTo && targetsFor(field.type, hasRole).includes(field.mapsTo)
+          ? { mapsTo: field.mapsTo }
+          : {}),
         ...(field.helpText?.trim() ? { helpText: field.helpText.trim() } : {}),
       };
     });
@@ -178,7 +189,7 @@ export function IntakeFormDialog({
             description: description.trim() || null,
             fields: payloadFields,
             targetSectionId: sectionId ?? null,
-            defaultAssigneeId: assigneeId ?? null,
+            ...(showAssignee ? { defaultAssigneeId: assigneeId ?? null } : {}),
           },
         },
         close
@@ -190,7 +201,7 @@ export function IntakeFormDialog({
           description: description.trim() || undefined,
           fields: payloadFields,
           targetSectionId: sectionId,
-          defaultAssigneeId: assigneeId,
+          ...(showAssignee ? { defaultAssigneeId: assigneeId } : {}),
         },
         close
       );
@@ -239,10 +250,12 @@ export function IntakeFormDialog({
                 placeholder="A coluna padrão da pasta"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label>Responsável pelos itens</Label>
-              <AssigneeSelect folderId={folderId} value={assigneeId} onChange={setAssigneeId} />
-            </div>
+            {showAssignee ? (
+              <div className="space-y-1.5">
+                <Label>{roleLabel(roleField("ASSIGNEE"), "ASSIGNEE")} padrão dos itens</Label>
+                <AssigneeSelect folderId={folderId} value={assigneeId} onChange={setAssigneeId} />
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-2">
@@ -303,7 +316,7 @@ export function IntakeFormDialog({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {targetsFor(field.type).map((target) => (
+                      {targetsFor(field.type, hasRole).map((target) => (
                         <SelectItem key={target} value={target}>
                           {TARGET_LABEL[target]}
                         </SelectItem>

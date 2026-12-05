@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
 import { toast } from "sonner";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, GripVertical, ListChecks, Maximize2, Plus } from "lucide-react";
@@ -99,6 +100,9 @@ export function SectionColumn({
   const isNested = variant === "nested";
   const [page, setPage] = React.useState(1);
   const itemsQuery = useItemsBySectionQuery(section.id, page);
+  const { hasRole, roleField } = useFolderFieldRoles(folderId);
+  const priorityField = roleField("PRIORITY");
+  const milestoneField = roleField("MILESTONE");
   const deleteMutation = useDeleteSectionMutation(folderId);
   const moveMutation = useUpdateSectionMutation(folderId);
   const moveItemMutation = useMoveItemToSectionMutation();
@@ -527,7 +531,14 @@ export function SectionColumn({
               />
             ) : (
               items.map((item) => (
-                <ItemCardItem key={item.id} item={item} onReorder={handleReorder} />
+                <ItemCardItem
+                  key={item.id}
+                  item={item}
+                  onReorder={handleReorder}
+                  hasRole={hasRole}
+                  priorityField={priorityField}
+                  milestoneField={milestoneField}
+                />
               ))
             )}
           </div>

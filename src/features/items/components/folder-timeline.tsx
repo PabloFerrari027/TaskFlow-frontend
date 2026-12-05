@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { cn } from "@/lib/utils";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
 import { useItemPanel } from "@/features/items/hooks/use-item-panel";
 import { useFolderTimelineQuery } from "@/features/items/hooks/use-item-dependencies";
 import type { TimelineItem } from "@/types/item";
@@ -58,6 +59,11 @@ function barClass(item: TimelineItem, end: number, today: number) {
 export function FolderTimeline({ folderId }: { folderId: string }) {
   const timelineQuery = useFolderTimelineQuery(folderId);
   const { openItem } = useItemPanel();
+  // Only the date roles the folder has count; the rest is ignored.
+  const { hasRole } = useFolderFieldRoles(folderId);
+  const useStart = hasRole("START_DATE");
+  const useDue = hasRole("DUE_DATE");
+  const useMilestone = hasRole("MILESTONE");
   const [zoom, setZoom] = React.useState<ZoomKey>("weeks");
   const dayWidth = ZOOMS.find((z) => z.key === zoom)!.dayWidth;
   const today = todayDay();
@@ -68,8 +74,10 @@ export function FolderTimeline({ folderId }: { folderId: string }) {
     const dated: Row[] = [];
     let undatedCount = 0;
     for (const item of data.items) {
-      const startIso = item.startDate ?? item.dueDate;
-      const endIso = item.dueDate ?? item.startDate;
+      const itemStart = useStart ? item.startDate : null;
+      const itemDue = useDue ? item.dueDate : null;
+      const startIso = itemStart ?? itemDue;
+      const endIso = itemDue ?? itemStart;
       if (!startIso || !endIso) {
         undatedCount += 1;
         continue;
@@ -81,11 +89,21 @@ export function FolderTimeline({ folderId }: { folderId: string }) {
     const minDay = Math.min(today, ...dated.map((r) => r.start)) - 3;
     const maxDay = Math.max(today, ...dated.map((r) => r.end)) + 7;
     return { rows: dated, undated: undatedCount, first: minDay, last: maxDay };
-  }, [timelineQuery.data, today]);
+  }, [timelineQuery.data, today, useStart, useDue]);
 
   if (timelineQuery.isLoading) return <Skeleton className="h-80 w-full" />;
   if (timelineQuery.isError || !timelineQuery.data) {
     return <ErrorState error={timelineQuery.error} onRetry={() => timelineQuery.refetch()} />;
+  }
+
+  if (!useStart && !useDue) {
+    return (
+      <EmptyState
+        icon={<CalendarRange className="size-6" />}
+        title="Esta pasta não tem campos de data"
+        description="O cronograma precisa de prazo ou data de início. Adicione um desses campos à pasta para ver os itens aqui."
+      />
+    );
   }
 
   if (rows.length === 0) {
@@ -151,7 +169,7 @@ export function FolderTimeline({ folderId }: { folderId: string }) {
                 style={{ height: ROW_HEIGHT }}
                 title={item.title}
               >
-                {item.isMilestone ? <Diamond className="size-3 shrink-0 text-primary" /> : null}
+                {useMilestone && item.isMilestone ? <Diamond className="size-3 shrink-0 text-primary" /> : null}
                 <span className={cn("truncate", item.status === "DONE" && "text-muted-foreground line-through")}>
                   {item.title}
                 </span>
@@ -246,7 +264,7 @@ export function FolderTimeline({ folderId }: { folderId: string }) {
               {/* Bars */}
               {rows.map(({ item, start, end }, index) => {
                 const top = HEADER_HEIGHT + index * ROW_HEIGHT;
-                if (item.isMilestone) {
+                if (useMilestone && item.isMilestone) {
                   return (
                     <button
                       key={item.id}

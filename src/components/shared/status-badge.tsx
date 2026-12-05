@@ -1,5 +1,6 @@
 import { Flag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ITEM_PRIORITY_LABEL } from "@/lib/field-roles";
 import { formatDueDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FolderRole, FolderStatus } from "@/types/folder";
@@ -47,12 +48,8 @@ export function ItemStatusBadge({ status }: { status: ItemStatus }) {
   );
 }
 
-export const ITEM_PRIORITY_LABEL: Record<ItemPriority, string> = {
-  LOW: "Baixa",
-  MEDIUM: "Média",
-  HIGH: "Alta",
-  URGENT: "Urgente",
-};
+// Tabela mantida em `field-roles.ts` (sem React, testável) e reexportada aqui.
+export { ITEM_PRIORITY_LABEL };
 
 const ITEM_PRIORITY_CLASS: Record<ItemPriority, string> = {
   LOW: "bg-muted text-muted-foreground",
@@ -61,11 +58,11 @@ const ITEM_PRIORITY_CLASS: Record<ItemPriority, string> = {
   URGENT: "bg-destructive/10 text-destructive",
 };
 
-export function ItemPriorityBadge({ priority }: { priority: ItemPriority }) {
+export function ItemPriorityBadge({ priority, label }: { priority: ItemPriority; label?: string }) {
   return (
     <Badge variant="secondary" className={cn("gap-1", ITEM_PRIORITY_CLASS[priority])}>
       <Flag className="size-3" />
-      {ITEM_PRIORITY_LABEL[priority]}
+      {label ?? ITEM_PRIORITY_LABEL[priority]}
     </Badge>
   );
 }

@@ -46,7 +46,8 @@ import {
   useUpdateItemMutation,
 } from "@/features/items/hooks/use-items";
 import { useSectionsQuery } from "@/features/sections/hooks/use-sections";
-import { ITEM_PRIORITY_LABEL } from "@/components/shared/status-badge";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
+import { priorityOptions, roleLabel } from "@/lib/field-roles";
 import { dueDateAt, timeInputValue, toDateInputValue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Item, ItemPriority } from "@/types/item";
@@ -77,6 +78,14 @@ export function ItemFormDialog({
   const sectionsQuery = useSectionsQuery(folderId);
   const defaultSectionId = sectionsQuery.data?.find((s) => s.isDefault)?.id;
   const { userIds: memberIds, names } = useAssignableMembers(folderId);
+  // Absent roles are hidden and never sent; while the fields load nothing is hidden.
+  const { hasRole, roleField } = useFolderFieldRoles(folderId);
+  const hasDueDate = hasRole("DUE_DATE");
+  const hasPriority = hasRole("PRIORITY");
+  const hasAssignee = hasRole("ASSIGNEE");
+  const dueDateLabel = roleLabel(roleField("DUE_DATE"), "DUE_DATE");
+  const priorityLabelText = roleLabel(roleField("PRIORITY"), "PRIORITY");
+  const assigneeLabel = roleLabel(roleField("ASSIGNEE"), "ASSIGNEE");
   // Column and assignee are rarely needed when creating: folded until asked for.
   const [showMore, setShowMore] = React.useState(isEditing);
 
@@ -105,16 +114,16 @@ export function ItemFormDialog({
       // `useUnassignItemMutation`) — omitting it from this request would
       // silently leave the previous assignee in place, so that specific
       // change has to go through a separate call.
-      const isUnassigning = Boolean(item.assigneeId) && !values.assigneeId;
+      const isUnassigning = hasAssignee && Boolean(item.assigneeId) && !values.assigneeId;
       updateMutation.mutate(
         {
           title: values.title,
           description: values.description || undefined,
-          assigneeId: isUnassigning ? undefined : values.assigneeId,
+          ...(hasAssignee ? { assigneeId: isUnassigning ? undefined : values.assigneeId } : {}),
           sectionId: values.sectionId,
           // An emptied field clears what the item had.
-          dueDate: dueDate ?? (item.dueDate ? null : undefined),
-          priority: values.priority ?? (item.priority ? null : undefined),
+          ...(hasDueDate ? { dueDate: dueDate ?? (item.dueDate ? null : undefined) } : {}),
+          ...(hasPriority ? { priority: values.priority ?? (item.priority ? null : undefined) } : {}),
           // Replaces the item's whole mention set, so sending it every time is safe.
           mentionedUserIds,
         },
@@ -133,11 +142,11 @@ export function ItemFormDialog({
         {
           title: values.title,
           description: values.description || undefined,
-          assigneeId: values.assigneeId,
+          ...(hasAssignee ? { assigneeId: values.assigneeId } : {}),
           sectionId: values.sectionId,
           parentItemId,
-          dueDate,
-          priority: values.priority,
+          ...(hasDueDate ? { dueDate } : {}),
+          ...(hasPriority ? { priority: values.priority } : {}),
           mentionedUserIds: mentionedUserIds.length ? mentionedUserIds : undefined,
         },
         {
@@ -212,75 +221,81 @@ export function ItemFormDialog({
               )}
             />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid content-start gap-2">
-                <Label>Prazo (opcional)</Label>
-                <div className="flex gap-2">
+            {hasDueDate || hasPriority ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {hasDueDate ? (
+                  <div className="grid content-start gap-2">
+                    <Label>{dueDateLabel} (opcional)</Label>
+                    <div className="flex gap-2">
+                      <FormField
+                        control={form.control}
+                        name="dueDate"
+                        render={({ field }) => (
+                          <FormItem className="min-w-0 flex-1">
+                            <FormControl>
+                              <Input type="date" aria-label="Dia do prazo" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="dueTime"
+                        render={({ field }) => (
+                          <FormItem className="w-28 shrink-0">
+                            <FormControl>
+                              <Input
+                                type="time"
+                                aria-label="Hora do prazo (opcional)"
+                                title={pickedDay ? "Hora (opcional)" : "Escolha o dia primeiro"}
+                                disabled={!pickedDay}
+                                {...field}
+                                value={field.value ?? ""}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">Sem hora, vale o dia todo.</p>
+                  </div>
+                ) : null}
+
+                {hasPriority ? (
                   <FormField
                     control={form.control}
-                    name="dueDate"
+                    name="priority"
                     render={({ field }) => (
-                      <FormItem className="min-w-0 flex-1">
+                      <FormItem className="content-start">
+                        <FormLabel>{priorityLabelText} (opcional)</FormLabel>
                         <FormControl>
-                          <Input type="date" aria-label="Dia do prazo" {...field} />
+                          <Select
+                            value={field.value ?? NO_PRIORITY_VALUE}
+                            onValueChange={(next) =>
+                              field.onChange(next === NO_PRIORITY_VALUE ? undefined : next as ItemPriority)
+                            }
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value={NO_PRIORITY_VALUE}>Sem prioridade</SelectItem>
+                              {priorityOptions(roleField("PRIORITY")).map(({ key, label }) => (
+                                <SelectItem key={key} value={key}>
+                                  {label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name="dueTime"
-                    render={({ field }) => (
-                      <FormItem className="w-28 shrink-0">
-                        <FormControl>
-                          <Input
-                            type="time"
-                            aria-label="Hora do prazo (opcional)"
-                            title={pickedDay ? "Hora (opcional)" : "Escolha o dia primeiro"}
-                            disabled={!pickedDay}
-                            {...field}
-                            value={field.value ?? ""}
-                          />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">Sem hora, vale o dia todo.</p>
+                ) : null}
               </div>
-
-              <FormField
-                control={form.control}
-                name="priority"
-                render={({ field }) => (
-                  <FormItem className="content-start">
-                    <FormLabel>Prioridade (opcional)</FormLabel>
-                    <FormControl>
-                      <Select
-                        value={field.value ?? NO_PRIORITY_VALUE}
-                        onValueChange={(next) =>
-                          field.onChange(next === NO_PRIORITY_VALUE ? undefined : next as ItemPriority)
-                        }
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={NO_PRIORITY_VALUE}>Sem prioridade</SelectItem>
-                          {(Object.keys(ITEM_PRIORITY_LABEL) as ItemPriority[]).map((p) => (
-                            <SelectItem key={p} value={p}>
-                              {ITEM_PRIORITY_LABEL[p]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            ) : null}
 
             <div className="space-y-4">
               <Button
@@ -290,7 +305,7 @@ export function ItemFormDialog({
                 aria-expanded={showMore}
                 onClick={() => setShowMore((v) => !v)}
               >
-                Coluna e responsável
+                {hasAssignee ? "Mais campos" : "Coluna"}
                 <ChevronDown className={cn("transition-transform", showMore && "rotate-180")} />
               </Button>
 
@@ -314,23 +329,25 @@ export function ItemFormDialog({
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="assigneeId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Responsável</FormLabel>
-                        <FormControl>
-                          <AssigneeSelect
-                            folderId={folderId}
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {hasAssignee ? (
+                    <FormField
+                      control={form.control}
+                      name="assigneeId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{assigneeLabel}</FormLabel>
+                          <FormControl>
+                            <AssigneeSelect
+                              folderId={folderId}
+                              value={field.value}
+                              onChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ) : null}
                 </div>
               ) : null}
             </div>

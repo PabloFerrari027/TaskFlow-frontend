@@ -13,14 +13,26 @@ import { setLiftedDragImage, ITEM_DRAG_MIME } from "@/lib/dnd";
 import { stripMarkdown } from "@/lib/markdown-format";
 import { formatDate, formatMinutes, formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { priorityLabel, roleLabel } from "@/lib/field-roles";
+import type { CustomFieldDefinition, FieldRole } from "@/types/custom-field";
 import type { Item } from "@/types/item";
 
 interface ItemCardItemProps {
   item: Item;
   onReorder: (payload: { itemId: string; fromSectionId: string; targetPosition: number }) => void;
+  // Folder's field presence, resolved once by the column (not per card).
+  hasRole: (role: FieldRole) => boolean;
+  priorityField?: CustomFieldDefinition;
+  milestoneField?: CustomFieldDefinition;
 }
 
-export function ItemCardItem({ item, onReorder }: ItemCardItemProps) {
+export function ItemCardItem({ item, onReorder, hasRole, priorityField, milestoneField }: ItemCardItemProps) {
+  const showMilestone = hasRole("MILESTONE") && item.isMilestone;
+  const showPriority = hasRole("PRIORITY") && Boolean(item.priority);
+  const showStart = hasRole("START_DATE") && Boolean(item.startDate);
+  const showDue = hasRole("DUE_DATE") && Boolean(item.dueDate);
+  const showEstimate = hasRole("ESTIMATE") && Boolean(item.estimateMinutes);
+  const showAssignee = hasRole("ASSIGNEE");
   const { openItem } = useItemPanel();
   const selection = useItemSelection();
   const isSelected = selection.isSelected(item.id);
@@ -101,21 +113,28 @@ export function ItemCardItem({ item, onReorder }: ItemCardItemProps) {
         <p className="line-clamp-3 text-xs text-muted-foreground">{stripMarkdown(item.description)}</p>
       ) : null}
 
-      {item.priority || item.dueDate || item.isMilestone || item.estimateMinutes ? (
+      {showPriority || showDue || showMilestone || showEstimate ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          {item.isMilestone ? (
+          {showMilestone ? (
             <span className="inline-flex items-center gap-1 text-xs text-primary">
-              <Diamond className="size-3" /> Marco
+              <Diamond className="size-3" /> {roleLabel(milestoneField, "MILESTONE")}
             </span>
           ) : null}
-          {item.priority ? <ItemPriorityBadge priority={item.priority} /> : null}
-          {item.startDate && item.dueDate ? (
+          {showPriority && item.priority ? (
+            <ItemPriorityBadge
+              priority={item.priority}
+              label={priorityLabel(priorityField, item.priority)}
+            />
+          ) : null}
+          {showStart && showDue && item.startDate ? (
             <span className="text-xs text-muted-foreground">
               {formatDate(item.startDate, "d MMM")} →
             </span>
           ) : null}
-          {item.dueDate ? <ItemDueDateBadge dueDate={item.dueDate} hasTime={item.dueDateHasTime} /> : null}
-          {item.estimateMinutes ? (
+          {showDue && item.dueDate ? (
+            <ItemDueDateBadge dueDate={item.dueDate} hasTime={item.dueDateHasTime} />
+          ) : null}
+          {showEstimate && item.estimateMinutes ? (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <Clock className="size-3" /> {formatMinutes(item.estimateMinutes)}
             </span>
@@ -124,7 +143,9 @@ export function ItemCardItem({ item, onReorder }: ItemCardItemProps) {
       ) : null}
 
       <div className="flex items-center justify-between gap-2">
-        {(item.assigneeIds?.length ?? 0) > 1 ? (
+        {!showAssignee ? (
+          <span />
+        ) : (item.assigneeIds?.length ?? 0) > 1 ? (
           <div className="flex items-center -space-x-1.5">
             {item.assigneeIds.slice(0, 4).map((userId) => (
               <MemberAvatar key={userId} userId={userId} className="ring-2 ring-card" />
@@ -143,7 +164,7 @@ export function ItemCardItem({ item, onReorder }: ItemCardItemProps) {
         ) : (
           <span className="text-xs text-muted-foreground">Sem responsável</span>
         )}
-        <ItemStatusSelect item={item} size="sm" />
+        {hasRole("STATUS") ? <ItemStatusSelect item={item} size="sm" /> : null}
       </div>
 
       <p className="text-[0.7rem] text-muted-foreground">

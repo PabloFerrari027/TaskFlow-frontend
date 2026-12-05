@@ -7,7 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ITEM_PRIORITY_LABEL } from "@/components/shared/status-badge";
+import { priorityOptions } from "@/lib/field-roles";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
 import { useUpdateItemMutation } from "@/features/items/hooks/use-items";
 import type { ItemPriority } from "@/types/item";
 
@@ -16,12 +17,18 @@ const NO_PRIORITY = "__none__";
 /** "Sem prioridade" is a real choice: it clears the priority (`null`). */
 export function ItemPrioritySelect({
   itemId,
+  folderId,
   priority,
+  label = "Prioridade",
 }: {
+  label?: string;
   itemId: string;
+  folderId: string;
   priority: ItemPriority | null;
 }) {
   const updateMutation = useUpdateItemMutation(itemId);
+  const { roleField } = useFolderFieldRoles(folderId);
+  const options = priorityOptions(roleField("PRIORITY"));
 
   return (
     <Select
@@ -33,14 +40,14 @@ export function ItemPrioritySelect({
         updateMutation.mutate({ priority: value });
       }}
     >
-      <SelectTrigger className="w-full">
+      <SelectTrigger className="w-full" aria-label={label}>
         <SelectValue placeholder="Sem prioridade" />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={NO_PRIORITY}>Sem prioridade</SelectItem>
-        {(Object.keys(ITEM_PRIORITY_LABEL) as ItemPriority[]).map((p) => (
-          <SelectItem key={p} value={p}>
-            {ITEM_PRIORITY_LABEL[p]}
+        {options.map(({ key, label }) => (
+          <SelectItem key={key} value={key}>
+            {label}
           </SelectItem>
         ))}
       </SelectContent>

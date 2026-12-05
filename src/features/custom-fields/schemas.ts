@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { CustomFieldType } from "@/types/custom-field";
 
 export const CUSTOM_FIELD_TYPES = [
   "TEXT",
@@ -10,7 +11,7 @@ export const CUSTOM_FIELD_TYPES = [
   "PEOPLE",
 ] as const;
 
-export const CUSTOM_FIELD_TYPE_LABEL: Record<(typeof CUSTOM_FIELD_TYPES)[number], string> = {
+export const CUSTOM_FIELD_TYPE_LABEL: Record<CustomFieldType, string> = {
   TEXT: "Texto",
   NUMBER: "Número",
   DATE: "Data",
@@ -18,6 +19,9 @@ export const CUSTOM_FIELD_TYPE_LABEL: Record<(typeof CUSTOM_FIELD_TYPES)[number]
   MULTI_SELECT: "Seleção múltipla",
   CHECKBOX: "Caixa de seleção",
   PEOPLE: "Pessoas",
+  // Só aparecem em campos com papel (não são oferecidos na criação).
+  STATUS: "Status",
+  DURATION: "Duração",
 };
 
 const SELECT_TYPES = ["SINGLE_SELECT", "MULTI_SELECT"];

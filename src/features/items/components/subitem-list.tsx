@@ -9,6 +9,7 @@ import { MemberAvatar } from "@/components/shared/member-avatar";
 import { useSubitemsQuery } from "@/features/items/hooks/use-items";
 import { useItemPanel } from "@/features/items/hooks/use-item-panel";
 import { ItemStatusSelect } from "@/features/items/components/item-status-select";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
 import { ItemFormDialog } from "@/features/items/components/item-form-dialog";
 
 export function SubitemList({
@@ -23,6 +24,10 @@ export function SubitemList({
   const subitemsQuery = useSubitemsQuery(parentItemId);
   const [createOpen, setCreateOpen] = React.useState(false);
   const { openItem } = useItemPanel();
+  // Absent roles aren't shown (a status change there would be rejected).
+  const { hasRole } = useFolderFieldRoles(folderId);
+  const showAssignee = hasRole("ASSIGNEE");
+  const showStatus = hasRole("STATUS");
 
   return (
     <div className="space-y-3">
@@ -60,8 +65,8 @@ export function SubitemList({
               <span className="min-w-0 flex-1 truncate text-sm text-foreground">
                 {subitem.title}
               </span>
-              {subitem.assigneeId ? <MemberAvatar userId={subitem.assigneeId} /> : null}
-              <ItemStatusSelect item={subitem} size="sm" />
+              {showAssignee && subitem.assigneeId ? <MemberAvatar userId={subitem.assigneeId} /> : null}
+              {showStatus ? <ItemStatusSelect item={subitem} size="sm" /> : null}
             </div>
           ))}
         </div>

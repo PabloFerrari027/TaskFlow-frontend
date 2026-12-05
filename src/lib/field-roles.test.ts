@@ -1,0 +1,233 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  activeFolderFields,
+  commonFields,
+  folderFieldRows,
+  hasRole,
+  ITEM_PRIORITY_LABEL,
+  priorityLabel,
+  priorityOptions,
+  reorderIds,
+  roleField,
+  sortFields,
+  roleLabel,
+  withoutAbsentRoleFilters,
+} from "./field-roles.ts";
+import type { CustomFieldDefinition, FieldRole } from "../types/custom-field.ts";
+
+let seq = 0;
+function def(partial: Partial<CustomFieldDefinition> = {}): CustomFieldDefinition {
+  seq += 1;
+  return {
+    id: `d${seq}`,
+    folderId: "f1",
+    name: `Campo ${seq}`,
+    type: "TEXT",
+    options: null,
+    archived: false,
+    version: 1,
+    role: null,
+    position: seq,
+    itemId: null,
+    optionKeys: null,
+    ...partial,
+  };
+}
+
+const ROLES: FieldRole[] = [
+  "STATUS",
+  "DUE_DATE",
+  "START_DATE",
+  "ASSIGNEE",
+  "PARTICIPANTS",
+  "PRIORITY",
+  "MILESTONE",
+  "ESTIMATE",
+  "STORY_POINTS",
+];
+
+function withRoles(): CustomFieldDefinition[] {
+  return ROLES.map((role, i) => def({ id: `r-${role}`, role, position: i }));
+}
+
+describe("sortFields", () => {
+  it("ordena por position", () => {
+    const p2 = def({ id: "p2", position: 2 });
+    const p0 = def({ id: "p0", position: 0 });
+    const p1 = def({ id: "p1", position: 1 });
+    assert.deepEqual(sortFields([p2, p0, p1]).map((d) => d.id), ["p0", "p1", "p2"]);
+  });
+
+  it("empate mantém a ordem recebida", () => {
+    const a = def({ id: "a", position: 1 });
+    const b = def({ id: "b", position: 1 });
+    assert.deepEqual(sortFields([b, a]).map((d) => d.id), ["b", "a"]);
+  });
+});
+
+describe("hasRole / roleField", () => {
+  it("sem definição, o papel está presente", () => {
+    assert.equal(hasRole([], "PRIORITY"), true);
+  });
+
+  it("papel arquivado está ausente", () => {
+    assert.equal(hasRole([def({ role: "PRIORITY", archived: true })], "PRIORITY"), false);
+  });
+
+  it("papel ativo está presente", () => {
+    const active = def({ role: "PRIORITY" });
+    assert.equal(hasRole([active], "PRIORITY"), true);
+    assert.equal(roleField([active], "PRIORITY"), active);
+    assert.equal(roleField([def({ role: "PRIORITY", archived: true })], "PRIORITY"), undefined);
+  });
+});
+
+describe("commonFields / activeFolderFields", () => {
+  it("definição sem as chaves role/itemId conta como campo comum", () => {
+    const legacy = { ...def({ id: "L1" }) } as Partial<CustomFieldDefinition>;
+    delete legacy.role;
+    delete legacy.itemId;
+    assert.deepEqual(commonFields([legacy as CustomFieldDefinition]).map((d) => d.id), ["L1"]);
+  });
+
+  it("commonFields devolve só os comuns ativos da pasta", () => {
+    const defs = [
+      ...withRoles(),
+      def({ id: "c1", position: 9 }),
+      def({ id: "c2", position: 10 }),
+      def({ id: "item", position: 11, itemId: "i1" }),
+      def({ id: "arq", position: 12, archived: true }),
+    ];
+    assert.deepEqual(commonFields(defs).map((d) => d.id), ["c1", "c2"]);
+  });
+
+  it("activeFolderFields devolve papéis e comuns em ordem de position", () => {
+    const defs = [...withRoles(), def({ id: "c1", position: 9 }), def({ id: "c2", position: 10 })].reverse();
+    const result = activeFolderFields(defs);
+    assert.equal(result.length, 11);
+    assert.deepEqual(result.map((d) => d.position), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+});
+
+describe("priorityOptions / priorityLabel", () => {
+  const priority = def({
+    role: "PRIORITY",
+    type: "SINGLE_SELECT",
+    options: ["Baixa", "Média", "Importante", "Urgente"],
+    optionKeys: { Baixa: "LOW", Média: "MEDIUM", Importante: "HIGH", Urgente: "URGENT" },
+  });
+
+  it("usa os rótulos e a ordem da definição", () => {
+    const options = priorityOptions(priority);
+    assert.deepEqual(options.map((o) => o.label), ["Baixa", "Média", "Importante", "Urgente"]);
+    assert.ok(options.some((o) => o.key === "HIGH" && o.label === "Importante"));
+    assert.equal(priorityLabel(priority, "HIGH"), "Importante");
+  });
+
+  it("sem definição cai nos rótulos padrão", () => {
+    assert.deepEqual(
+      priorityOptions(undefined).map((o) => o.label),
+      Object.values(ITEM_PRIORITY_LABEL)
+    );
+    assert.equal(priorityLabel(undefined, "HIGH"), ITEM_PRIORITY_LABEL.HIGH);
+  });
+});
+
+describe("reorderIds", () => {
+  const a = def({ id: "a", position: 0 });
+  const b = def({ id: "b", position: 1, archived: true });
+  const c = def({ id: "c", position: 2 });
+
+  it("move um passo ignorando arquivados", () => {
+    assert.deepEqual(reorderIds([a, b, c], "c", "up"), ["c", "a"]);
+    assert.deepEqual(reorderIds([a, b, c], "a", "down"), ["c", "a"]);
+  });
+
+  it("nos extremos devolve a ordem inalterada", () => {
+    assert.deepEqual(reorderIds([a, b, c], "a", "up"), ["a", "c"]);
+    assert.deepEqual(reorderIds([a, b, c], "c", "down"), ["a", "c"]);
+  });
+});
+
+describe("folderFieldRows", () => {
+  const FALLBACK = [
+    "Etapa",
+    "Prazo",
+    "Responsável",
+    "Prioridade",
+    "Quem acompanha",
+    "Começa em",
+    "Marco",
+    "Tempo estimado",
+    "Pontos de esforço",
+  ];
+
+  it("sem definições: nove linhas padrão na ordem padrão", () => {
+    const rows = folderFieldRows([]);
+    assert.deepEqual(rows.map((r) => r.label), FALLBACK);
+    assert.ok(rows.every((r) => r.definition === undefined && r.role !== null));
+  });
+
+  it("nove papéis ativos e dois comuns: onze linhas na ordem da pasta", () => {
+    const defs = [
+      def({ name: "Texto B", position: 50 }),
+      ...ROLES.map((role, i) => def({ role, name: `R-${role}`, position: i + 1 })),
+      def({ name: "Texto A", position: 20 }),
+    ];
+    const rows = folderFieldRows(defs);
+    assert.equal(rows.length, 11);
+    assert.deepEqual(
+      rows.map((r) => r.definition?.position),
+      [...rows.map((r) => r.definition?.position)].sort((a, b) => (a ?? 0) - (b ?? 0))
+    );
+    assert.ok(rows.every((r) => r.definition));
+    assert.equal(rows[rows.length - 1].label, "Texto B");
+  });
+
+  it("PRIORITY arquivado e demais sem definição: oito padrão, sem PRIORITY", () => {
+    const rows = folderFieldRows([def({ role: "PRIORITY", archived: true })]);
+    assert.equal(rows.length, 8);
+    assert.ok(rows.every((r) => r.role !== "PRIORITY"));
+  });
+});
+
+describe("withoutAbsentRoleFilters", () => {
+  const empty = { statuses: [], priorities: [], assignees: [], due: "any", dueFrom: "", dueTo: "" };
+  const active = {
+    ...empty,
+    statuses: ["DONE"],
+    priorities: ["HIGH"],
+    assignees: ["u1"],
+    due: "today",
+    dueFrom: "2026-01-01",
+    dueTo: "2026-02-01",
+    search: "x",
+  };
+
+  it("papel ausente zera só o filtro dele e não muta a entrada", () => {
+    const out = withoutAbsentRoleFilters(active, (r) => r !== "PRIORITY", empty);
+    assert.deepEqual(out.priorities, []);
+    assert.deepEqual(out.statuses, ["DONE"]);
+    assert.equal(out.search, "x");
+    assert.deepEqual(active.priorities, ["HIGH"]);
+  });
+
+  it("DUE_DATE ausente zera prazo e intervalo", () => {
+    const out = withoutAbsentRoleFilters(active, (r) => r !== "DUE_DATE", empty);
+    assert.equal(out.due, "any");
+    assert.equal(out.dueFrom, "");
+    assert.equal(out.dueTo, "");
+  });
+
+  it("todos presentes: nada muda", () => {
+    assert.deepEqual(withoutAbsentRoleFilters(active, () => true, empty), active);
+  });
+});
+
+describe("roleLabel", () => {
+  it("usa o nome da definição ou o rótulo padrão", () => {
+    assert.equal(roleLabel(def({ role: "DUE_DATE", name: "Entrega" }), "DUE_DATE"), "Entrega");
+    assert.equal(roleLabel(undefined, "DUE_DATE"), "Prazo");
+  });
+});
