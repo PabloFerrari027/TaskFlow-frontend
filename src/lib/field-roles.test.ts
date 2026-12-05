@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   activeFolderFields,
   commonFields,
+  folderFieldRows,
   hasRole,
   ITEM_PRIORITY_LABEL,
   priorityLabel,
@@ -137,5 +138,47 @@ describe("reorderIds", () => {
   it("nos extremos devolve a ordem inalterada", () => {
     assert.deepEqual(reorderIds([a, b, c], "a", "up"), ["a", "c"]);
     assert.deepEqual(reorderIds([a, b, c], "c", "down"), ["a", "c"]);
+  });
+});
+
+describe("folderFieldRows", () => {
+  const FALLBACK = [
+    "Etapa",
+    "Prazo",
+    "Responsável",
+    "Prioridade",
+    "Quem acompanha",
+    "Começa em",
+    "Marco",
+    "Tempo estimado",
+    "Pontos de esforço",
+  ];
+
+  it("sem definições: nove linhas padrão na ordem padrão", () => {
+    const rows = folderFieldRows([]);
+    assert.deepEqual(rows.map((r) => r.label), FALLBACK);
+    assert.ok(rows.every((r) => r.definition === undefined && r.role !== null));
+  });
+
+  it("nove papéis ativos e dois comuns: onze linhas na ordem da pasta", () => {
+    const defs = [
+      def({ name: "Texto B", position: 50 }),
+      ...ROLES.map((role, i) => def({ role, name: `R-${role}`, position: i + 1 })),
+      def({ name: "Texto A", position: 20 }),
+    ];
+    const rows = folderFieldRows(defs);
+    assert.equal(rows.length, 11);
+    assert.deepEqual(
+      rows.map((r) => r.definition?.position),
+      [...rows.map((r) => r.definition?.position)].sort((a, b) => (a ?? 0) - (b ?? 0))
+    );
+    assert.ok(rows.every((r) => r.definition));
+    assert.equal(rows[rows.length - 1].label, "Texto B");
+  });
+
+  it("PRIORITY arquivado e demais sem definição: oito padrão, sem PRIORITY", () => {
+    const rows = folderFieldRows([def({ role: "PRIORITY", archived: true })]);
+    assert.equal(rows.length, 8);
+    assert.ok(rows.every((r) => r.role !== "PRIORITY"));
   });
 });

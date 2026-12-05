@@ -54,7 +54,13 @@ export function ItemStartDateField({
 }
 
 /** The milestone switch. */
-export function ItemMilestoneField({ item }: { item: Pick<Item, "id" | "isMilestone"> }) {
+export function ItemMilestoneField({
+  item,
+  label,
+}: {
+  item: Pick<Item, "id" | "isMilestone">;
+  label: string;
+}) {
   const updateMutation = useUpdateItemMutation(item.id);
 
   return (
@@ -66,7 +72,7 @@ export function ItemMilestoneField({ item }: { item: Pick<Item, "id" | "isMilest
         checked={item.isMilestone}
         disabled={updateMutation.isPending}
         onCheckedChange={(isMilestone) => updateMutation.mutate({ isMilestone })}
-        aria-label="Marco"
+        aria-label={label}
       />
     </label>
   );

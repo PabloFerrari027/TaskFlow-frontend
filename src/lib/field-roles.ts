@@ -78,3 +78,41 @@ export function reorderIds(
   [ids[from], ids[to]] = [ids[to], ids[from]];
   return ids;
 }
+
+export interface FieldRow {
+  key: string;
+  role: FieldRole | null;
+  label: string;
+  definition?: CustomFieldDefinition;
+}
+
+const ROLE_FALLBACK_LABELS: [FieldRole, string][] = [
+  ["STATUS", "Etapa"],
+  ["DUE_DATE", "Prazo"],
+  ["ASSIGNEE", "Responsável"],
+  ["PRIORITY", "Prioridade"],
+  ["PARTICIPANTS", "Quem acompanha"],
+  ["START_DATE", "Começa em"],
+  ["MILESTONE", "Marco"],
+  ["ESTIMATE", "Tempo estimado"],
+  ["STORY_POINTS", "Pontos de esforço"],
+];
+
+/**
+ * Linhas da lista única do item: campos ativos da pasta na ordem dela, mais uma
+ * linha padrão para cada papel presente (sem definição = presente) que não
+ * tem definição ativa — assim a lista não some se as definições não chegam.
+ */
+export function folderFieldRows(defs: CustomFieldDefinition[]): FieldRow[] {
+  const rows: FieldRow[] = activeFolderFields(defs).map((definition) => ({
+    key: definition.id,
+    role: definition.role,
+    label: definition.name,
+    definition,
+  }));
+  for (const [role, label] of ROLE_FALLBACK_LABELS) {
+    if (!hasRole(defs, role) || roleField(defs, role)) continue;
+    rows.push({ key: `role:${role}`, role, label });
+  }
+  return rows;
+}

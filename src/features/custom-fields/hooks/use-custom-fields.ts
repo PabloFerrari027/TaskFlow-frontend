@@ -36,6 +36,9 @@ export function useFolderFieldRoles(folderId: string) {
   return {
     fields,
     isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
     hasRole: (role: FieldRole) => hasRole(fields, role),
     roleField: (role: FieldRole) => roleField(fields, role),
   };
