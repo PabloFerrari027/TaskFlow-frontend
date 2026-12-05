@@ -19,7 +19,9 @@ export function ItemPrioritySelect({
   itemId,
   folderId,
   priority,
+  label = "Prioridade",
 }: {
+  label?: string;
   itemId: string;
   folderId: string;
   priority: ItemPriority | null;
@@ -38,7 +40,7 @@ export function ItemPrioritySelect({
         updateMutation.mutate({ priority: value });
       }}
     >
-      <SelectTrigger className="w-full">
+      <SelectTrigger className="w-full" aria-label={label}>
         <SelectValue placeholder="Sem prioridade" />
       </SelectTrigger>
       <SelectContent>

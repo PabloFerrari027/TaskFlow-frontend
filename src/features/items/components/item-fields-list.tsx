@@ -63,6 +63,7 @@ export function ItemFieldsList({ folderId, item }: { folderId: string; item: Ite
             itemId={item.id}
             dueDate={item.dueDate}
             dueDateHasTime={item.dueDateHasTime}
+            label={row.label}
           />
         );
       case "ASSIGNEE":
@@ -74,7 +75,14 @@ export function ItemFieldsList({ folderId, item }: { folderId: string; item: Ite
           />
         );
       case "PRIORITY":
-        return <ItemPrioritySelect itemId={item.id} folderId={folderId} priority={item.priority} />;
+        return (
+          <ItemPrioritySelect
+            itemId={item.id}
+            folderId={folderId}
+            priority={item.priority}
+            label={row.label}
+          />
+        );
       case "PARTICIPANTS":
         return (
           <ParticipantsSection
@@ -91,9 +99,9 @@ export function ItemFieldsList({ folderId, item }: { folderId: string; item: Ite
       case "MILESTONE":
         return <ItemMilestoneField item={item} label={row.label} />;
       case "ESTIMATE":
-        return <ItemEstimateField key={item.estimateMinutes} item={item} />;
+        return <ItemEstimateField key={item.estimateMinutes} item={item} label={row.label} />;
       case "STORY_POINTS":
-        return <ItemStoryPointsField key={item.storyPoints} item={item} />;
+        return <ItemStoryPointsField key={item.storyPoints} item={item} label={row.label} />;
       default: {
         if (!definition) return null;
         if (valuesQuery.isLoading) return <Skeleton className="h-8 w-full" />;

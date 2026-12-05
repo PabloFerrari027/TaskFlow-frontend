@@ -11,7 +11,9 @@ export function ItemDueDateInput({
   itemId,
   dueDate,
   dueDateHasTime = false,
+  label = "Prazo",
 }: {
+  label?: string;
   itemId: string;
   dueDate: string | null;
   dueDateHasTime?: boolean;
@@ -22,6 +24,7 @@ export function ItemDueDateInput({
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <Input
         type="date"
+        aria-label={label}
         className="w-[8.5rem] shrink-0 sm:w-36"
         value={toDateInputValue(dueDate)}
         disabled={updateMutation.isPending}

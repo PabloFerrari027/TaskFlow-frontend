@@ -143,7 +143,7 @@ export function CustomFieldsList({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Mover para cima"
+                    aria-label={`Mover para cima ${definition.name}`}
                     title="Mover para cima"
                     disabled={index === 0 || reorderMutation.isPending}
                     onClick={() =>
@@ -155,7 +155,7 @@ export function CustomFieldsList({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Mover para baixo"
+                    aria-label={`Mover para baixo ${definition.name}`}
                     title="Mover para baixo"
                     disabled={index === fields.length - 1 || reorderMutation.isPending}
                     onClick={() =>
@@ -167,7 +167,7 @@ export function CustomFieldsList({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Renomear campo"
+                    aria-label={`Renomear campo ${definition.name}`}
                     title="Renomear campo"
                     onClick={() => setRenamingField(definition)}
                   >
@@ -177,7 +177,7 @@ export function CustomFieldsList({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Editar opções e cores"
+                      aria-label={`Editar opções e cores ${definition.name}`}
                       title="Editar opções e cores"
                       onClick={() => setEditingField(definition)}
                     >
@@ -187,7 +187,7 @@ export function CustomFieldsList({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Tirar da pasta"
+                    aria-label={`Tirar da pasta ${definition.name}`}
                     title="Tirar da pasta"
                     onClick={() => setRemovingField(definition)}
                   >

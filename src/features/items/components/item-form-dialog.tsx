@@ -305,7 +305,7 @@ export function ItemFormDialog({
                 aria-expanded={showMore}
                 onClick={() => setShowMore((v) => !v)}
               >
-                {hasAssignee ? `Coluna e ${assigneeLabel}` : "Coluna"}
+                {hasAssignee ? "Mais campos" : "Coluna"}
                 <ChevronDown className={cn("transition-transform", showMore && "rotate-180")} />
               </Button>
 

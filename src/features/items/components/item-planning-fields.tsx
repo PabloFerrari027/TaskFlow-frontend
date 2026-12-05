@@ -84,7 +84,13 @@ function toParts(minutes: number | null) {
 }
 
 /** How long it should take (hours + minutes). */
-export function ItemEstimateField({ item }: { item: Pick<Item, "id" | "estimateMinutes"> }) {
+export function ItemEstimateField({
+  item,
+  label = "Tempo estimado",
+}: {
+  item: Pick<Item, "id" | "estimateMinutes">;
+  label?: string;
+}) {
   const updateMutation = useUpdateItemMutation(item.id);
   const [parts, setParts] = React.useState(() => toParts(item.estimateMinutes));
 
@@ -104,7 +110,7 @@ export function ItemEstimateField({ item }: { item: Pick<Item, "id" | "estimateM
         min={0}
         inputMode="numeric"
         className="w-20"
-        aria-label="Horas"
+        aria-label={`${label}: horas`}
         value={parts.hours}
         onChange={(e) => setParts((p) => ({ ...p, hours: e.target.value }))}
         onBlur={() => saveEstimate()}
@@ -116,7 +122,7 @@ export function ItemEstimateField({ item }: { item: Pick<Item, "id" | "estimateM
         max={59}
         inputMode="numeric"
         className="w-20"
-        aria-label="Minutos"
+        aria-label={`${label}: minutos`}
         value={parts.mins}
         onChange={(e) => setParts((p) => ({ ...p, mins: e.target.value }))}
         onBlur={() => saveEstimate()}
@@ -127,7 +133,13 @@ export function ItemEstimateField({ item }: { item: Pick<Item, "id" | "estimateM
 }
 
 /** Effort points, for teams that size items in points. */
-export function ItemStoryPointsField({ item }: { item: Pick<Item, "id" | "storyPoints"> }) {
+export function ItemStoryPointsField({
+  item,
+  label = "Pontos de esforço",
+}: {
+  item: Pick<Item, "id" | "storyPoints">;
+  label?: string;
+}) {
   const updateMutation = useUpdateItemMutation(item.id);
   const [points, setPoints] = React.useState(item.storyPoints?.toString() ?? "");
 
@@ -148,7 +160,7 @@ export function ItemStoryPointsField({ item }: { item: Pick<Item, "id" | "storyP
         inputMode="decimal"
         className="w-24"
         placeholder="—"
-        aria-label="Pontos de esforço"
+        aria-label={label}
         value={points}
         onChange={(e) => setPoints(e.target.value)}
         onBlur={savePoints}
