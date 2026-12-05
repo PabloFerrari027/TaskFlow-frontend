@@ -84,6 +84,13 @@ describe("hasRole / roleField", () => {
 });
 
 describe("commonFields / activeFolderFields", () => {
+  it("definição sem as chaves role/itemId conta como campo comum", () => {
+    const legacy = { ...def({ id: "L1" }) } as Partial<CustomFieldDefinition>;
+    delete legacy.role;
+    delete legacy.itemId;
+    assert.deepEqual(commonFields([legacy as CustomFieldDefinition]).map((d) => d.id), ["L1"]);
+  });
+
   it("commonFields devolve só os comuns ativos da pasta", () => {
     const defs = [
       ...withRoles(),

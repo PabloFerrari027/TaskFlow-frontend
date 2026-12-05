@@ -21,7 +21,7 @@ export function sortFields(defs: CustomFieldDefinition[]): CustomFieldDefinition
 
 /** Campos da pasta (os de item ficam fora desta fase), ordenados. */
 export function folderFields(defs: CustomFieldDefinition[]): CustomFieldDefinition[] {
-  return sortFields(defs.filter((def) => def.itemId === null));
+  return sortFields(defs.filter((def) => def.itemId == null));
 }
 
 export function activeFolderFields(defs: CustomFieldDefinition[]): CustomFieldDefinition[] {
@@ -30,12 +30,12 @@ export function activeFolderFields(defs: CustomFieldDefinition[]): CustomFieldDe
 
 /** O que as telas antigas mostravam: ativos, sem papel e sem item. */
 export function commonFields(defs: CustomFieldDefinition[]): CustomFieldDefinition[] {
-  return activeFolderFields(defs).filter((def) => def.role === null);
+  return activeFolderFields(defs).filter((def) => def.role == null);
 }
 
 /** Papel ausente ⇔ só existe definição arquivada dele; sem definição = presente. */
 export function hasRole(defs: CustomFieldDefinition[], role: FieldRole): boolean {
-  const ofRole = defs.filter((def) => def.role === role && def.itemId === null);
+  const ofRole = defs.filter((def) => def.role === role && def.itemId == null);
   return ofRole.length === 0 || ofRole.some((def) => !def.archived);
 }
 
@@ -43,7 +43,7 @@ export function roleField(
   defs: CustomFieldDefinition[],
   role: FieldRole
 ): CustomFieldDefinition | undefined {
-  return defs.find((def) => def.role === role && def.itemId === null && !def.archived);
+  return defs.find((def) => def.role === role && def.itemId == null && !def.archived);
 }
 
 const PRIORITY_KEYS = Object.keys(ITEM_PRIORITY_LABEL) as ItemPriority[];
