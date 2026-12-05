@@ -33,7 +33,7 @@ export default function SectionPage(
   const folderQuery = useFolderQuery(folderId);
   useActiveFolderAppearance(folderId, folderQuery.data);
   const { viewMode, setViewMode } = useItemViewMode();
-  const { filters, patchFilters, resetFilters, activeCount } = useItemFilters();
+  const { filters, patchFilters, resetFilters, activeCount } = useItemFilters(folderId);
   const [createItemSectionId, setCreateItemSectionId] = React.useState<string | null>(null);
 
   const sections = sectionsQuery.data ?? [];

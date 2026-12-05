@@ -24,7 +24,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ITEM_PRIORITY_LABEL, ITEM_STATUS_LABEL } from "@/components/shared/status-badge";
+import { ITEM_STATUS_LABEL } from "@/components/shared/status-badge";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
+import { priorityOptions, roleLabel } from "@/lib/field-roles";
 import { useAssignableMembers } from "@/features/items/hooks/use-assignable-members";
 import {
   countAdvancedFilters,
@@ -36,6 +38,7 @@ import {
 import { NO_PRIORITY_VALUE, UNASSIGNED_VALUE } from "@/features/items/schemas";
 import { useAuth } from "@/lib/auth/auth-context";
 import { shortenId } from "@/lib/format";
+import type { CustomFieldDefinition } from "@/types/custom-field";
 import type { ItemPriority, ItemStatus } from "@/types/item";
 
 interface Option<T extends string> {
@@ -48,13 +51,14 @@ const STATUS_OPTIONS = (Object.keys(ITEM_STATUS_LABEL) as ItemStatus[]).map((val
   label: ITEM_STATUS_LABEL[value],
 }));
 
-const PRIORITY_OPTIONS: Array<Option<ItemPriority | typeof NO_PRIORITY_VALUE>> = [
-  ...(Object.keys(ITEM_PRIORITY_LABEL) as ItemPriority[]).map((value) => ({
-    value,
-    label: ITEM_PRIORITY_LABEL[value],
-  })),
-  { value: NO_PRIORITY_VALUE, label: "Sem prioridade" },
-];
+function buildPriorityOptions(
+  def?: CustomFieldDefinition
+): Array<Option<ItemPriority | typeof NO_PRIORITY_VALUE>> {
+  return [
+    ...priorityOptions(def).map(({ key, label }) => ({ value: key, label })),
+    { value: NO_PRIORITY_VALUE, label: "Sem prioridade" },
+  ];
+}
 
 const DUE_OPTIONS: Array<Option<DuePreset>> = [
   { value: "any", label: "Qualquer prazo" },
@@ -275,6 +279,11 @@ export function ItemFiltersBar({
 }) {
   const { userId: currentUserId } = useAuth();
   const { userIds } = useAssignableMembers(folderId);
+  // Filters of an absent role are hidden (while fields load, nothing is).
+  const { hasRole, roleField } = useFolderFieldRoles(folderId);
+  const priorityField = roleField("PRIORITY");
+  const priorityFilterOptions = buildPriorityOptions(priorityField);
+  const dueLabel = roleLabel(roleField("DUE_DATE"), "DUE_DATE");
 
   // The current user first; other members only have an id to show.
   const memberOptions = React.useMemo<Array<Option<string>>>(() => {
@@ -312,30 +321,38 @@ export function ItemFiltersBar({
         />
       </div>
 
-      <MultiSelectFilter
-        label="Status"
-        options={STATUS_OPTIONS}
-        selected={filters.statuses}
-        onChange={(statuses) => onChange({ statuses })}
-      />
-      <MultiSelectFilter
-        label="Prioridade"
-        options={PRIORITY_OPTIONS}
-        selected={filters.priorities}
-        onChange={(priorities) => onChange({ priorities })}
-      />
-      <MultiSelectFilter
-        label="Responsável"
-        options={assigneeOptions}
-        selected={filters.assignees}
-        onChange={(assignees) => onChange({ assignees })}
-      />
-      <SingleSelectFilter
-        label="Prazo"
-        options={DUE_OPTIONS}
-        value={filters.due}
-        onChange={(due) => onChange({ due })}
-      />
+      {hasRole("STATUS") ? (
+        <MultiSelectFilter
+          label={roleField("STATUS")?.name ?? "Status"}
+          options={STATUS_OPTIONS}
+          selected={filters.statuses}
+          onChange={(statuses) => onChange({ statuses })}
+        />
+      ) : null}
+      {hasRole("PRIORITY") ? (
+        <MultiSelectFilter
+          label={roleLabel(priorityField, "PRIORITY")}
+          options={priorityFilterOptions}
+          selected={filters.priorities}
+          onChange={(priorities) => onChange({ priorities })}
+        />
+      ) : null}
+      {hasRole("ASSIGNEE") ? (
+        <MultiSelectFilter
+          label={roleLabel(roleField("ASSIGNEE"), "ASSIGNEE")}
+          options={assigneeOptions}
+          selected={filters.assignees}
+          onChange={(assignees) => onChange({ assignees })}
+        />
+      ) : null}
+      {hasRole("DUE_DATE") ? (
+        <SingleSelectFilter
+          label={dueLabel}
+          options={DUE_OPTIONS}
+          value={filters.due}
+          onChange={(due) => onChange({ due })}
+        />
+      ) : null}
 
       <Popover>
         <PopoverTrigger asChild>
@@ -350,12 +367,14 @@ export function ItemFiltersBar({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="max-h-[70vh] w-96 max-w-[90vw] overflow-y-auto">
-          <DateRangeField
-            label="Prazo entre"
-            from={filters.dueFrom}
-            to={filters.dueTo}
-            onChange={({ from, to }) => onChange({ dueFrom: from, dueTo: to })}
-          />
+          {hasRole("DUE_DATE") ? (
+            <DateRangeField
+              label={`${dueLabel} entre`}
+              from={filters.dueFrom}
+              to={filters.dueTo}
+              onChange={({ from, to }) => onChange({ dueFrom: from, dueTo: to })}
+            />
+          ) : null}
           <DateRangeField
             label="Criada entre"
             from={filters.createdFrom}

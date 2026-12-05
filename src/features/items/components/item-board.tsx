@@ -37,7 +37,7 @@ function ItemBoardContent({
   const [createSectionOpen, setCreateSectionOpen] = React.useState(false);
   const [createItemSectionId, setCreateItemSectionId] = React.useState<string | null>(null);
   const { viewMode, setViewMode } = useItemViewMode();
-  const { filters, patchFilters, resetFilters, activeCount } = useItemFilters();
+  const { filters, patchFilters, resetFilters, activeCount } = useItemFilters(folderId);
 
   const sections = React.useMemo(() => sectionsQuery.data ?? [], [sectionsQuery.data]);
   // Only root sections are board columns; sub-sections live inside their
