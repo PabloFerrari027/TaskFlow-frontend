@@ -83,6 +83,7 @@ export function PendingActionCard({
       {
         actionId: pendingAction.id,
         tool: pendingAction.tool,
+        params: pendingAction.params,
         isCurrentSession: pendingAction.isCurrentSession,
         reauth,
       },
