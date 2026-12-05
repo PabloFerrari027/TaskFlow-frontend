@@ -14,7 +14,10 @@ import {
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { ITEM_PRIORITY_LABEL, ItemPriorityBadge } from "@/components/shared/status-badge";
+import { ItemPriorityBadge } from "@/components/shared/status-badge";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
+import { priorityLabel, priorityOptions, roleLabel } from "@/lib/field-roles";
+import type { CustomFieldDefinition } from "@/types/custom-field";
 import { ItemStatusSelect } from "@/features/items/components/item-status-select";
 import { AssigneeSelect } from "@/features/items/components/assignee-select";
 import { useItemSelection } from "@/features/items/context/item-selection-context";
@@ -42,7 +45,7 @@ function StatusCell({ item }: { item: Item }) {
 
 // Same set-only rule as `ItemPrioritySelect`: the API can't clear a priority,
 // so "Sem prioridade" is only a placeholder that goes away once one is chosen.
-function PriorityCell({ item }: { item: Item }) {
+function PriorityCell({ item, field }: { item: Item; field?: CustomFieldDefinition }) {
   const mutation = useUpdateItemMutation(item.id, { silent: true });
 
   return (
@@ -53,13 +56,15 @@ function PriorityCell({ item }: { item: Item }) {
     >
       <SelectTrigger aria-label="Prioridade do item" className={CELL_TRIGGER_CLASS}>
         <SelectValue placeholder="Sem prioridade">
-          {item.priority ? <ItemPriorityBadge priority={item.priority} /> : null}
+          {item.priority ? (
+            <ItemPriorityBadge priority={item.priority} label={priorityLabel(field, item.priority)} />
+          ) : null}
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {(Object.keys(ITEM_PRIORITY_LABEL) as ItemPriority[]).map((priority) => (
-          <SelectItem key={priority} value={priority}>
-            {ITEM_PRIORITY_LABEL[priority]}
+        {priorityOptions(field).map(({ key, label }) => (
+          <SelectItem key={key} value={key}>
+            {label}
           </SelectItem>
         ))}
       </SelectContent>
@@ -122,7 +127,24 @@ function DueDateCell({ item }: { item: Item }) {
   );
 }
 
-function ItemRow({ folderId, item }: { folderId: string; item: Item }) {
+interface VisibleColumns {
+  status: boolean;
+  priority: boolean;
+  assignee: boolean;
+  dueDate: boolean;
+}
+
+function ItemRow({
+  folderId,
+  item,
+  columns,
+  priorityField,
+}: {
+  folderId: string;
+  item: Item;
+  columns: VisibleColumns;
+  priorityField?: CustomFieldDefinition;
+}) {
   const { openItem } = useItemPanel();
   const selection = useItemSelection();
   const isSelected = selection.isSelected(item.id);
@@ -140,18 +162,26 @@ function ItemRow({ folderId, item }: { folderId: string; item: Item }) {
       <TableCell className={CELL_CLASS}>
         <ItemTitleCell itemId={item.id} title={item.title} />
       </TableCell>
-      <TableCell className={CELL_CLASS}>
-        <StatusCell item={item} />
-      </TableCell>
-      <TableCell className={CELL_CLASS}>
-        <PriorityCell item={item} />
-      </TableCell>
-      <TableCell className={CELL_CLASS}>
-        <AssigneeCell folderId={folderId} item={item} />
-      </TableCell>
-      <TableCell className={CELL_CLASS}>
-        <DueDateCell item={item} />
-      </TableCell>
+      {columns.status ? (
+        <TableCell className={CELL_CLASS}>
+          <StatusCell item={item} />
+        </TableCell>
+      ) : null}
+      {columns.priority ? (
+        <TableCell className={CELL_CLASS}>
+          <PriorityCell item={item} field={priorityField} />
+        </TableCell>
+      ) : null}
+      {columns.assignee ? (
+        <TableCell className={CELL_CLASS}>
+          <AssigneeCell folderId={folderId} item={item} />
+        </TableCell>
+      ) : null}
+      {columns.dueDate ? (
+        <TableCell className={CELL_CLASS}>
+          <DueDateCell item={item} />
+        </TableCell>
+      ) : null}
       <TableCell className={cn(CELL_CLASS, "text-center")}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -173,7 +203,15 @@ function ItemRow({ folderId, item }: { folderId: string; item: Item }) {
 
 // Last row of the table: type a title and press Enter to add an item, and the
 // field stays focused for the next one.
-function QuickAddRow({ folderId, sectionId }: { folderId: string; sectionId: string }) {
+function QuickAddRow({
+  folderId,
+  sectionId,
+  colSpan,
+}: {
+  folderId: string;
+  sectionId: string;
+  colSpan: number;
+}) {
   const createMutation = useCreateItemMutation(folderId, { silent: true });
   const [title, setTitle] = React.useState("");
 
@@ -185,7 +223,7 @@ function QuickAddRow({ folderId, sectionId }: { folderId: string; sectionId: str
 
   return (
     <TableRow className="hover:bg-transparent">
-      <TableCell colSpan={7} className="p-0.5!">
+      <TableCell colSpan={colSpan} className="p-0.5!">
         <div className="relative">
           <Plus className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -236,6 +274,15 @@ export function ItemTable({
   scrollable?: boolean;
 }) {
   const selection = useItemSelection();
+  const { hasRole, roleField } = useFolderFieldRoles(folderId);
+  const columns: VisibleColumns = {
+    status: hasRole("STATUS"),
+    priority: hasRole("PRIORITY"),
+    assignee: hasRole("ASSIGNEE"),
+    dueDate: hasRole("DUE_DATE"),
+  };
+  const colSpan = 3 + Object.values(columns).filter(Boolean).length;
+  const priorityField = roleField("PRIORITY");
   const selectedHere = items.filter((item) => selection.isSelected(item.id)).length;
   const allSelected = items.length > 0 && selectedHere === items.length;
 
@@ -263,10 +310,26 @@ export function ItemTable({
               />
             </TableHead>
             <TableHead className={cn(HEAD_CLASS, "w-auto")}>Item</TableHead>
-            <TableHead className={cn(HEAD_CLASS, "w-44")}>Status</TableHead>
-            <TableHead className={cn(HEAD_CLASS, "w-40")}>Prioridade</TableHead>
-            <TableHead className={cn(HEAD_CLASS, "w-48")}>Responsável</TableHead>
-            <TableHead className={cn(HEAD_CLASS, "w-40")}>Prazo</TableHead>
+            {columns.status ? (
+              <TableHead className={cn(HEAD_CLASS, "w-44")}>
+                {roleField("STATUS")?.name ?? "Status"}
+              </TableHead>
+            ) : null}
+            {columns.priority ? (
+              <TableHead className={cn(HEAD_CLASS, "w-40")}>
+                {roleLabel(priorityField, "PRIORITY")}
+              </TableHead>
+            ) : null}
+            {columns.assignee ? (
+              <TableHead className={cn(HEAD_CLASS, "w-48")}>
+                {roleLabel(roleField("ASSIGNEE"), "ASSIGNEE")}
+              </TableHead>
+            ) : null}
+            {columns.dueDate ? (
+              <TableHead className={cn(HEAD_CLASS, "w-40")}>
+                {roleLabel(roleField("DUE_DATE"), "DUE_DATE")}
+              </TableHead>
+            ) : null}
             <TableHead className={cn(HEAD_CLASS, "w-12")}>
               <span className="sr-only">Abrir</span>
             </TableHead>
@@ -275,14 +338,22 @@ export function ItemTable({
         <TableBody>
           {items.length === 0 ? (
             <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
+              <TableCell colSpan={colSpan} className="py-6 text-center text-sm text-muted-foreground">
                 {emptyMessage}
               </TableCell>
             </TableRow>
           ) : (
-            items.map((item) => <ItemRow key={item.id} folderId={folderId} item={item} />)
+            items.map((item) => (
+              <ItemRow
+                key={item.id}
+                folderId={folderId}
+                item={item}
+                columns={columns}
+                priorityField={priorityField}
+              />
+            ))
           )}
-          {canManage ? <QuickAddRow folderId={folderId} sectionId={sectionId} /> : null}
+          {canManage ? <QuickAddRow folderId={folderId} sectionId={sectionId} colSpan={colSpan} /> : null}
         </TableBody>
       </Table>
     </div>
