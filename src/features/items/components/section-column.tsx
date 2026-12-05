@@ -102,6 +102,7 @@ export function SectionColumn({
   const itemsQuery = useItemsBySectionQuery(section.id, page);
   const { hasRole, roleField } = useFolderFieldRoles(folderId);
   const priorityField = roleField("PRIORITY");
+  const milestoneField = roleField("MILESTONE");
   const deleteMutation = useDeleteSectionMutation(folderId);
   const moveMutation = useUpdateSectionMutation(folderId);
   const moveItemMutation = useMoveItemToSectionMutation();
@@ -536,6 +537,7 @@ export function SectionColumn({
                   onReorder={handleReorder}
                   hasRole={hasRole}
                   priorityField={priorityField}
+                  milestoneField={milestoneField}
                 />
               ))
             )}

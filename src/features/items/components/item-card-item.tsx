@@ -13,7 +13,7 @@ import { setLiftedDragImage, ITEM_DRAG_MIME } from "@/lib/dnd";
 import { stripMarkdown } from "@/lib/markdown-format";
 import { formatDate, formatMinutes, formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { priorityLabel } from "@/lib/field-roles";
+import { priorityLabel, roleLabel } from "@/lib/field-roles";
 import type { CustomFieldDefinition, FieldRole } from "@/types/custom-field";
 import type { Item } from "@/types/item";
 
@@ -23,9 +23,10 @@ interface ItemCardItemProps {
   // Folder's field presence, resolved once by the column (not per card).
   hasRole: (role: FieldRole) => boolean;
   priorityField?: CustomFieldDefinition;
+  milestoneField?: CustomFieldDefinition;
 }
 
-export function ItemCardItem({ item, onReorder, hasRole, priorityField }: ItemCardItemProps) {
+export function ItemCardItem({ item, onReorder, hasRole, priorityField, milestoneField }: ItemCardItemProps) {
   const showMilestone = hasRole("MILESTONE") && item.isMilestone;
   const showPriority = hasRole("PRIORITY") && Boolean(item.priority);
   const showStart = hasRole("START_DATE") && Boolean(item.startDate);
@@ -116,7 +117,7 @@ export function ItemCardItem({ item, onReorder, hasRole, priorityField }: ItemCa
         <div className="flex flex-wrap items-center gap-1.5">
           {showMilestone ? (
             <span className="inline-flex items-center gap-1 text-xs text-primary">
-              <Diamond className="size-3" /> Marco
+              <Diamond className="size-3" /> {roleLabel(milestoneField, "MILESTONE")}
             </span>
           ) : null}
           {showPriority && item.priority ? (

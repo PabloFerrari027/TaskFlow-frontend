@@ -222,79 +222,79 @@ export function ItemFormDialog({
             />
 
             {hasDueDate || hasPriority ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {hasDueDate ? (
-              <div className="grid content-start gap-2">
-                <Label>{dueDateLabel} (opcional)</Label>
-                <div className="flex gap-2">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {hasDueDate ? (
+                  <div className="grid content-start gap-2">
+                    <Label>{dueDateLabel} (opcional)</Label>
+                    <div className="flex gap-2">
+                      <FormField
+                        control={form.control}
+                        name="dueDate"
+                        render={({ field }) => (
+                          <FormItem className="min-w-0 flex-1">
+                            <FormControl>
+                              <Input type="date" aria-label="Dia do prazo" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="dueTime"
+                        render={({ field }) => (
+                          <FormItem className="w-28 shrink-0">
+                            <FormControl>
+                              <Input
+                                type="time"
+                                aria-label="Hora do prazo (opcional)"
+                                title={pickedDay ? "Hora (opcional)" : "Escolha o dia primeiro"}
+                                disabled={!pickedDay}
+                                {...field}
+                                value={field.value ?? ""}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">Sem hora, vale o dia todo.</p>
+                  </div>
+                ) : null}
+
+                {hasPriority ? (
                   <FormField
                     control={form.control}
-                    name="dueDate"
+                    name="priority"
                     render={({ field }) => (
-                      <FormItem className="min-w-0 flex-1">
+                      <FormItem className="content-start">
+                        <FormLabel>{priorityLabelText} (opcional)</FormLabel>
                         <FormControl>
-                          <Input type="date" aria-label="Dia do prazo" {...field} />
+                          <Select
+                            value={field.value ?? NO_PRIORITY_VALUE}
+                            onValueChange={(next) =>
+                              field.onChange(next === NO_PRIORITY_VALUE ? undefined : next as ItemPriority)
+                            }
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value={NO_PRIORITY_VALUE}>Sem prioridade</SelectItem>
+                              {priorityOptions(roleField("PRIORITY")).map(({ key, label }) => (
+                                <SelectItem key={key} value={key}>
+                                  {label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name="dueTime"
-                    render={({ field }) => (
-                      <FormItem className="w-28 shrink-0">
-                        <FormControl>
-                          <Input
-                            type="time"
-                            aria-label="Hora do prazo (opcional)"
-                            title={pickedDay ? "Hora (opcional)" : "Escolha o dia primeiro"}
-                            disabled={!pickedDay}
-                            {...field}
-                            value={field.value ?? ""}
-                          />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">Sem hora, vale o dia todo.</p>
+                ) : null}
               </div>
-              ) : null}
-
-              {hasPriority ? (
-              <FormField
-                control={form.control}
-                name="priority"
-                render={({ field }) => (
-                  <FormItem className="content-start">
-                    <FormLabel>{priorityLabelText} (opcional)</FormLabel>
-                    <FormControl>
-                      <Select
-                        value={field.value ?? NO_PRIORITY_VALUE}
-                        onValueChange={(next) =>
-                          field.onChange(next === NO_PRIORITY_VALUE ? undefined : next as ItemPriority)
-                        }
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={NO_PRIORITY_VALUE}>Sem prioridade</SelectItem>
-                          {priorityOptions(roleField("PRIORITY")).map(({ key, label }) => (
-                            <SelectItem key={key} value={key}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              ) : null}
-            </div>
             ) : null}
 
             <div className="space-y-4">
@@ -305,7 +305,7 @@ export function ItemFormDialog({
                 aria-expanded={showMore}
                 onClick={() => setShowMore((v) => !v)}
               >
-                {hasAssignee ? `Coluna e ${assigneeLabel.toLowerCase()}` : "Coluna"}
+                {hasAssignee ? `Coluna e ${assigneeLabel}` : "Coluna"}
                 <ChevronDown className={cn("transition-transform", showMore && "rotate-180")} />
               </Button>
 
@@ -330,23 +330,23 @@ export function ItemFormDialog({
                   />
 
                   {hasAssignee ? (
-                  <FormField
-                    control={form.control}
-                    name="assigneeId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{assigneeLabel}</FormLabel>
-                        <FormControl>
-                          <AssigneeSelect
-                            folderId={folderId}
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                    <FormField
+                      control={form.control}
+                      name="assigneeId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{assigneeLabel}</FormLabel>
+                          <FormControl>
+                            <AssigneeSelect
+                              folderId={folderId}
+                              value={field.value}
+                              onChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   ) : null}
                 </div>
               ) : null}
