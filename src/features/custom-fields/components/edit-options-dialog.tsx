@@ -25,6 +25,8 @@ interface EditOptionsDialogProps {
   definition: CustomFieldDefinition;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** PRIORITY: renomeia por posição, sem adicionar nem remover opções. */
+  lockLength?: boolean;
 }
 
 interface OptionRow {
@@ -37,6 +39,7 @@ export function EditOptionsDialog({
   definition,
   open,
   onOpenChange,
+  lockLength = false,
 }: EditOptionsDialogProps) {
   const updateMutation = useUpdateCustomFieldOptionsMutation(folderId);
   // Parent remounts this component (via `key={definition.id}`) whenever a
@@ -61,7 +64,7 @@ export function EditOptionsDialog({
   }
 
   function handleSave() {
-    if (sanitized.length === 0) return;
+    if (sanitized.length === 0 || (lockLength && sanitized.length !== options.length)) return;
     updateMutation.mutate(
       {
         definitionId: definition.id,
@@ -95,6 +98,7 @@ export function EditOptionsDialog({
                 variant="ghost"
                 size="icon-xs"
                 disabled={options.length === 1}
+                className={lockLength ? "hidden" : undefined}
                 onClick={() => removeOption(index)}
               >
                 <X />
@@ -102,24 +106,32 @@ export function EditOptionsDialog({
             </div>
           ))}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            setOptions((prev) => [...prev, { value: "", color: suggestOptionColor(prev.length) }])
-          }
-        >
-          <Plus /> Adicionar opção
-        </Button>
-        {sanitized.length === 0 ? (
-          <p className="text-sm text-destructive">Informe ao menos uma opção.</p>
+        {lockLength ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setOptions((prev) => [...prev, { value: "", color: suggestOptionColor(prev.length) }])
+            }
+          >
+            <Plus /> Adicionar opção
+          </Button>
+        )}
+        {sanitized.length === 0 || (lockLength && sanitized.length < options.length) ? (
+          <p className="text-sm text-destructive">
+            {lockLength ? "Dê um nome a cada opção." : "Informe ao menos uma opção."}
+          </p>
         ) : null}
 
         <DialogFooter>
           <Button
             onClick={handleSave}
-            disabled={updateMutation.isPending || sanitized.length === 0}
+            disabled={
+              updateMutation.isPending ||
+              sanitized.length === 0 ||
+              (lockLength && sanitized.length !== options.length)
+            }
             loading={updateMutation.isPending}
           >
             Salvar

@@ -117,6 +117,10 @@ export function useUpdateCustomFieldOptionsMutation(folderId: string) {
       payload: UpdateCustomFieldOptionsRequest;
     }) => {
       const current = findCachedDefinition(queryClient, folderId, definitionId);
+      // Campo com papel (PRIORITY) só muda online: nunca entra na fila offline.
+      if (isOffline() && current?.role) {
+        return Promise.reject(new Error("Editar as opções deste campo precisa de conexão."));
+      }
       if (isOffline() && workspaceId && current) {
         queueEntityUpdate({
           workspaceId,
