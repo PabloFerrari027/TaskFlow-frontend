@@ -4,6 +4,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
+import { commonFields } from "@/lib/field-roles";
 import {
   useCustomFieldsQuery,
   useSetItemCustomFieldValueMutation,
@@ -32,7 +33,7 @@ export function ItemCustomFieldValuesEditor({
     );
   }
 
-  const activeDefinitions = (definitionsQuery.data ?? []).filter((d) => !d.archived);
+  const activeDefinitions = commonFields(definitionsQuery.data ?? []);
 
   if (activeDefinitions.length === 0) {
     return (

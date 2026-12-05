@@ -32,6 +32,10 @@ export function CustomFieldsList({
 }) {
   const fieldsQuery = useCustomFieldsQuery(folderId);
   const archiveMutation = useArchiveCustomFieldMutation(folderId);
+  // Tela antiga: só campos comuns (os com papel e de item têm outra tela), arquivados inclusive.
+  const commonDefinitions = fieldsQuery.data?.filter(
+    (definition) => definition.role === null && definition.itemId === null
+  );
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editingField, setEditingField] = React.useState<CustomFieldDefinition | null>(null);
 
@@ -53,7 +57,7 @@ export function CustomFieldsList({
         </div>
       ) : fieldsQuery.isError ? (
         <ErrorState error={fieldsQuery.error} onRetry={() => fieldsQuery.refetch()} />
-      ) : !fieldsQuery.data || fieldsQuery.data.length === 0 ? (
+      ) : !commonDefinitions || commonDefinitions.length === 0 ? (
         <EmptyState
           icon={<SlidersHorizontal className="size-6" />}
           title="Nenhum campo extra criado"
@@ -68,7 +72,7 @@ export function CustomFieldsList({
         />
       ) : (
         <div className="space-y-2">
-          {fieldsQuery.data.map((definition) => (
+          {commonDefinitions.map((definition) => (
             <Card key={definition.id} className="flex-row items-center justify-between gap-3 p-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
