@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { ITEM_PRIORITY_LABEL } from "@/components/shared/status-badge";
+import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
+import { priorityOptions, roleLabel } from "@/lib/field-roles";
 import { AssigneeSelect } from "@/features/items/components/assignee-select";
 import { SectionSelect } from "@/features/items/components/section-select";
 import { NO_PRIORITY_VALUE } from "@/features/items/schemas";
@@ -87,6 +88,10 @@ export function RecurringItemDialog({
   const createMutation = useCreateRecurringItemMutation(folderId);
   const updateMutation = useUpdateRecurringItemMutation(folderId);
   const titleRef = React.useRef<HTMLInputElement>(null);
+  const { hasRole, roleField } = useFolderFieldRoles(folderId);
+  const showAssignee = hasRole("ASSIGNEE");
+  const showPriority = hasRole("PRIORITY");
+  const showDue = hasRole("DUE_DATE");
 
   const [title, setTitle] = React.useState(recurrence?.title ?? "");
   const [description, setDescription] = React.useState(recurrence?.description ?? "");
@@ -127,9 +132,9 @@ export function RecurringItemDialog({
             title: title.trim(),
             description: description.trim() || null,
             sectionId: sectionId ?? null,
-            assigneeId: assigneeId ?? null,
-            priority: priority ?? null,
-            dueInDays: due,
+            ...(showAssignee ? { assigneeId: assigneeId ?? null } : {}),
+            ...(showPriority ? { priority: priority ?? null } : {}),
+            ...(showDue ? { dueInDays: due } : {}),
             schedule: fullSchedule,
           },
         },
@@ -141,9 +146,9 @@ export function RecurringItemDialog({
           title: title.trim(),
           description: description.trim() || undefined,
           sectionId,
-          assigneeId,
-          priority,
-          dueInDays: due ?? undefined,
+          ...(showAssignee ? { assigneeId } : {}),
+          ...(showPriority ? { priority } : {}),
+          ...(showDue ? { dueInDays: due ?? undefined } : {}),
           schedule: fullSchedule,
         },
         close
@@ -208,43 +213,51 @@ export function RecurringItemDialog({
                 placeholder="A coluna padrão da pasta"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label>Responsável</Label>
-              <AssigneeSelect folderId={folderId} value={assigneeId} onChange={setAssigneeId} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Prioridade</Label>
-              <Select
-                value={priority ?? NO_PRIORITY_VALUE}
-                onValueChange={(v) => setPriority(v === NO_PRIORITY_VALUE ? undefined : (v as ItemPriority))}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_PRIORITY_VALUE}>Sem prioridade</SelectItem>
-                  {(Object.keys(ITEM_PRIORITY_LABEL) as ItemPriority[]).map((p) => (
-                    <SelectItem key={p} value={p}>
-                      {ITEM_PRIORITY_LABEL[p]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="recurrence-due">Prazo (dias depois de criada)</Label>
-              <Input
-                id="recurrence-due"
-                type="number"
-                min={0}
-                max={365}
-                placeholder="Sem prazo"
-                value={dueInDays}
-                onChange={(e) => setDueInDays(e.target.value)}
-                aria-invalid={!dueValid}
-              />
-              <p className="text-xs text-muted-foreground">0 = vence no mesmo dia.</p>
-            </div>
+            {showAssignee ? (
+              <div className="space-y-1.5">
+                <Label>{roleLabel(roleField("ASSIGNEE"), "ASSIGNEE")}</Label>
+                <AssigneeSelect folderId={folderId} value={assigneeId} onChange={setAssigneeId} />
+              </div>
+            ) : null}
+            {showPriority ? (
+              <div className="space-y-1.5">
+                <Label>{roleLabel(roleField("PRIORITY"), "PRIORITY")}</Label>
+                <Select
+                  value={priority ?? NO_PRIORITY_VALUE}
+                  onValueChange={(v) => setPriority(v === NO_PRIORITY_VALUE ? undefined : (v as ItemPriority))}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_PRIORITY_VALUE}>Sem prioridade</SelectItem>
+                    {priorityOptions(roleField("PRIORITY")).map(({ key, label }) => (
+                      <SelectItem key={key} value={key}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+            {showDue ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="recurrence-due">
+                  {roleLabel(roleField("DUE_DATE"), "DUE_DATE")} (dias depois de criada)
+                </Label>
+                <Input
+                  id="recurrence-due"
+                  type="number"
+                  min={0}
+                  max={365}
+                  placeholder="Sem prazo"
+                  value={dueInDays}
+                  onChange={(e) => setDueInDays(e.target.value)}
+                  aria-invalid={!dueValid}
+                />
+                <p className="text-xs text-muted-foreground">0 = vence no mesmo dia.</p>
+              </div>
+            ) : null}
           </div>
 
           <Separator />
