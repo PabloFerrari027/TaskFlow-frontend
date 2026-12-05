@@ -11,6 +11,8 @@ import {
   reorderIds,
   roleField,
   sortFields,
+  roleLabel,
+  withoutAbsentRoleFilters,
 } from "./field-roles.ts";
 import type { CustomFieldDefinition, FieldRole } from "../types/custom-field.ts";
 
@@ -180,5 +182,45 @@ describe("folderFieldRows", () => {
     const rows = folderFieldRows([def({ role: "PRIORITY", archived: true })]);
     assert.equal(rows.length, 8);
     assert.ok(rows.every((r) => r.role !== "PRIORITY"));
+  });
+});
+
+describe("withoutAbsentRoleFilters", () => {
+  const empty = { statuses: [], priorities: [], assignees: [], due: "any", dueFrom: "", dueTo: "" };
+  const active = {
+    ...empty,
+    statuses: ["DONE"],
+    priorities: ["HIGH"],
+    assignees: ["u1"],
+    due: "today",
+    dueFrom: "2026-01-01",
+    dueTo: "2026-02-01",
+    search: "x",
+  };
+
+  it("papel ausente zera só o filtro dele e não muta a entrada", () => {
+    const out = withoutAbsentRoleFilters(active, (r) => r !== "PRIORITY", empty);
+    assert.deepEqual(out.priorities, []);
+    assert.deepEqual(out.statuses, ["DONE"]);
+    assert.equal(out.search, "x");
+    assert.deepEqual(active.priorities, ["HIGH"]);
+  });
+
+  it("DUE_DATE ausente zera prazo e intervalo", () => {
+    const out = withoutAbsentRoleFilters(active, (r) => r !== "DUE_DATE", empty);
+    assert.equal(out.due, "any");
+    assert.equal(out.dueFrom, "");
+    assert.equal(out.dueTo, "");
+  });
+
+  it("todos presentes: nada muda", () => {
+    assert.deepEqual(withoutAbsentRoleFilters(active, () => true, empty), active);
+  });
+});
+
+describe("roleLabel", () => {
+  it("usa o nome da definição ou o rótulo padrão", () => {
+    assert.equal(roleLabel(def({ role: "DUE_DATE", name: "Entrega" }), "DUE_DATE"), "Entrega");
+    assert.equal(roleLabel(undefined, "DUE_DATE"), "Prazo");
   });
 });

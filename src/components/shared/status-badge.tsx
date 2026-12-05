@@ -58,11 +58,11 @@ const ITEM_PRIORITY_CLASS: Record<ItemPriority, string> = {
   URGENT: "bg-destructive/10 text-destructive",
 };
 
-export function ItemPriorityBadge({ priority }: { priority: ItemPriority }) {
+export function ItemPriorityBadge({ priority, label }: { priority: ItemPriority; label?: string }) {
   return (
     <Badge variant="secondary" className={cn("gap-1", ITEM_PRIORITY_CLASS[priority])}>
       <Flag className="size-3" />
-      {ITEM_PRIORITY_LABEL[priority]}
+      {label ?? ITEM_PRIORITY_LABEL[priority]}
     </Badge>
   );
 }

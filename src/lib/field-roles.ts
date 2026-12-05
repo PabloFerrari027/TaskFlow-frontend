@@ -86,7 +86,7 @@ export interface FieldRow {
   definition?: CustomFieldDefinition;
 }
 
-const ROLE_FALLBACK_LABELS: [FieldRole, string][] = [
+export const ROLE_FALLBACK_LABELS: [FieldRole, string][] = [
   ["STATUS", "Etapa"],
   ["DUE_DATE", "Prazo"],
   ["ASSIGNEE", "Responsável"],
@@ -115,4 +115,40 @@ export function folderFieldRows(defs: CustomFieldDefinition[]): FieldRow[] {
     rows.push({ key: `role:${role}`, role, label });
   }
   return rows;
+}
+
+/** Nome do papel na pasta: o da definição ativa; sem ela, o rótulo padrão. */
+export function roleLabel(def: CustomFieldDefinition | undefined, role: FieldRole): string {
+  return def?.name ?? ROLE_FALLBACK_LABELS.find(([r]) => r === role)?.[1] ?? role;
+}
+
+/** Filtros ligados a papéis (os demais não dependem da pasta). */
+export interface RoleFilters {
+  statuses: unknown[];
+  priorities: unknown[];
+  assignees: unknown[];
+  due: string;
+  dueFrom: string;
+  dueTo: string;
+}
+
+/**
+ * Filtros efetivos: o de um papel ausente na pasta volta ao valor vazio (não
+ * entra na consulta). Não altera o objeto recebido — a visão salva fica intacta.
+ */
+export function withoutAbsentRoleFilters<T extends RoleFilters>(
+  filters: T,
+  has: (role: FieldRole) => boolean,
+  empty: RoleFilters
+): T {
+  const next = { ...filters };
+  if (!has("STATUS")) next.statuses = empty.statuses;
+  if (!has("PRIORITY")) next.priorities = empty.priorities;
+  if (!has("ASSIGNEE")) next.assignees = empty.assignees;
+  if (!has("DUE_DATE")) {
+    next.due = empty.due;
+    next.dueFrom = empty.dueFrom;
+    next.dueTo = empty.dueTo;
+  }
+  return next;
 }
