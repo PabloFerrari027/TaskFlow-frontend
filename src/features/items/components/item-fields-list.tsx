@@ -42,7 +42,7 @@ export function ItemFieldsList({ folderId, item }: { folderId: string; item: Ite
   const valuesQuery = useItemCustomFieldValuesQuery(item.id);
   const setValueMutation = useSetItemCustomFieldValueMutation(item.id);
 
-  if (isLoading || valuesQuery.isLoading) {
+  if (isLoading) {
     return (
       <div className="space-y-2 border-y py-3" data-tour="item-fields">
         <Skeleton className="h-8 w-full" />
@@ -96,6 +96,18 @@ export function ItemFieldsList({ folderId, item }: { folderId: string; item: Ite
         return <ItemStoryPointsField key={item.storyPoints} item={item} />;
       default: {
         if (!definition) return null;
+        if (valuesQuery.isLoading) return <Skeleton className="h-8 w-full" />;
+        // Sem os valores reais, abrir o campo vazio convidaria a gravar por cima.
+        if (valuesQuery.isError) {
+          return (
+            <p className="text-xs text-muted-foreground">
+              Não foi possível carregar o valor.{" "}
+              <button type="button" className="underline" onClick={() => valuesQuery.refetch()}>
+                Tentar de novo
+              </button>
+            </p>
+          );
+        }
         const existing = valuesQuery.data?.find((v) => v.fieldDefinitionId === definition.id);
         return (
           <ItemCustomFieldValueInput
