@@ -1,7 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, ListTree, Pencil, PenLine, Plus, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  EyeOff,
+  ListTree,
+  Pencil,
+  PenLine,
+  Plus,
+  SlidersHorizontal,
+  Undo2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -12,14 +22,16 @@ import { RoleGate } from "@/components/shared/role-gate";
 import {
   useCustomFieldsQuery,
   useReorderCustomFieldsMutation,
+  useUnarchiveCustomFieldMutation,
 } from "@/features/custom-fields/hooks/use-custom-fields";
+import { RemoveFieldDialog } from "@/features/custom-fields/components/remove-field-dialog";
 import { CUSTOM_FIELD_TYPE_LABEL } from "@/features/custom-fields/schemas";
 import { CreateCustomFieldDialog } from "@/features/custom-fields/components/create-custom-field-dialog";
 import { EditOptionsDialog } from "@/features/custom-fields/components/edit-options-dialog";
 import { RenameFieldDialog } from "@/features/custom-fields/components/rename-field-dialog";
 import { OptionChip } from "@/features/custom-fields/components/option-chip";
 import { getOptionColor } from "@/features/custom-fields/lib/option-colors";
-import { activeFolderFields, reorderIds } from "@/lib/field-roles";
+import { activeFolderFields, folderFields, reorderIds } from "@/lib/field-roles";
 import type { CustomFieldDefinition, FieldRole } from "@/types/custom-field";
 
 const SELECT_TYPES = ["SINGLE_SELECT", "MULTI_SELECT"];
@@ -52,8 +64,14 @@ export function CustomFieldsList({
 }) {
   const fieldsQuery = useCustomFieldsQuery(folderId);
   const reorderMutation = useReorderCustomFieldsMutation(folderId);
+  const unarchiveMutation = useUnarchiveCustomFieldMutation(folderId);
   const allDefinitions = fieldsQuery.data;
   const fields = React.useMemo(() => activeFolderFields(allDefinitions ?? []), [allDefinitions]);
+  const removedFields = React.useMemo(
+    () => folderFields(allDefinitions ?? []).filter((definition) => definition.archived),
+    [allDefinitions]
+  );
+  const [removingField, setRemovingField] = React.useState<CustomFieldDefinition | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editingField, setEditingField] = React.useState<CustomFieldDefinition | null>(null);
   const [renamingField, setRenamingField] = React.useState<CustomFieldDefinition | null>(null);
@@ -161,12 +179,59 @@ export function CustomFieldsList({
                       <Pencil />
                     </Button>
                   ) : null}
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Tirar da pasta"
+                    title="Tirar da pasta"
+                    onClick={() => setRemovingField(definition)}
+                  >
+                    <EyeOff className="text-destructive" />
+                  </Button>
                 </div>
               ) : null}
             </Card>
           ))}
         </div>
       )}
+
+      {removedFields.length > 0 ? (
+        <section className="space-y-2 pt-2">
+          <h3 className="text-sm font-medium text-foreground">Campos tirados da pasta</h3>
+          <p className="text-xs text-muted-foreground">
+            Os valores continuam guardados. Ao devolver um campo, automações pausadas e filtros
+            limpos por causa dele não voltam sozinhos.
+          </p>
+          {removedFields.map((definition) => (
+            <Card key={definition.id} className="flex-row items-center justify-between gap-3 p-4">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="font-medium text-muted-foreground">{definition.name}</span>
+                <Badge variant="outline">{CUSTOM_FIELD_TYPE_LABEL[definition.type]}</Badge>
+              </div>
+              {canManage ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={unarchiveMutation.isPending}
+                  onClick={() => unarchiveMutation.mutate(definition.id)}
+                >
+                  <Undo2 /> Devolver
+                </Button>
+              ) : null}
+            </Card>
+          ))}
+        </section>
+      ) : null}
+
+      {removingField ? (
+        <RemoveFieldDialog
+          key={removingField.id}
+          folderId={folderId}
+          definition={removingField}
+          open={Boolean(removingField)}
+          onOpenChange={(open) => !open && setRemovingField(null)}
+        />
+      ) : null}
 
       <CreateCustomFieldDialog folderId={folderId} open={createOpen} onOpenChange={setCreateOpen} />
       {renamingField ? (
