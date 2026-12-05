@@ -113,7 +113,7 @@ export function CustomFieldsList({
                     description="Valores já preenchidos permanecem, mas o campo não poderá mais ser usado ou editado."
                     confirmLabel="Arquivar"
                     isLoading={archiveMutation.isPending}
-                    onConfirm={() => archiveMutation.mutate(definition.id)}
+                    onConfirm={() => archiveMutation.mutate({ definitionId: definition.id })}
                   />
                 </div>
               ) : null}

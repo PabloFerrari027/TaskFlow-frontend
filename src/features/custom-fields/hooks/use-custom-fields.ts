@@ -1,9 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { toast } from "sonner";
 import { customFieldsService } from "@/features/custom-fields/api/custom-fields-service";
 import { queryKeys } from "@/lib/query-keys";
+import { hasRole, roleField, sortFields } from "@/lib/field-roles";
 import { getErrorMessage } from "@/lib/errors";
 import { MAX_PAGE_SIZE } from "@/types/common";
 import { useCurrentWorkspace } from "@/features/workspaces/context/current-workspace-context";
@@ -12,6 +14,7 @@ import type { PaginatedResult } from "@/types/common";
 import type {
   CreateCustomFieldDefinitionRequest,
   CustomFieldDefinition,
+  FieldRole,
   SetItemCustomFieldValueRequest,
   UpdateCustomFieldOptionsRequest,
 } from "@/types/custom-field";
@@ -26,6 +29,18 @@ export function useCustomFieldsQuery(folderId: string) {
   });
 }
 
+// Lista única da pasta (papéis + comuns) e as regras de presença de papel.
+export function useFolderFieldRoles(folderId: string) {
+  const query = useCustomFieldsQuery(folderId);
+  const fields = useMemo(() => sortFields(query.data ?? []), [query.data]);
+  return {
+    fields,
+    isLoading: query.isLoading,
+    hasRole: (role: FieldRole) => hasRole(fields, role),
+    roleField: (role: FieldRole) => roleField(fields, role),
+  };
+}
+
 export function useCreateCustomFieldMutation(folderId: string) {
   const queryClient = useQueryClient();
 
@@ -38,6 +53,15 @@ export function useCreateCustomFieldMutation(folderId: string) {
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });
+}
+
+// Arquivar/reativar campo com papel mascara atributos nos itens da pasta.
+function invalidateFolderFieldsAndItems(
+  queryClient: ReturnType<typeof useQueryClient>,
+  folderId: string
+) {
+  queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) });
+  queryClient.invalidateQueries({ queryKey: queryKeys.items.all(folderId) });
 }
 
 function findCachedDefinition(
@@ -138,9 +162,10 @@ export function useArchiveCustomFieldMutation(folderId: string) {
 
   return useMutation({
     ...OFFLINE_CAPABLE_MUTATION,
-    mutationFn: (definitionId: string) => {
+    mutationFn: ({ definitionId, confirm }: { definitionId: string; confirm?: boolean }) => {
       const current = findCachedDefinition(queryClient, folderId, definitionId);
-      if (isOffline() && workspaceId && current) {
+      // Campo com papel exige confirmação do servidor: nunca vai para a fila offline.
+      if (isOffline() && workspaceId && current && current.role === null) {
         queueEntityUpdate({
           workspaceId,
           entityType: "CUSTOM_FIELD_DEFINITION",
@@ -151,24 +176,74 @@ export function useArchiveCustomFieldMutation(folderId: string) {
         });
         return Promise.resolve();
       }
-      return customFieldsService.archive(definitionId).then(() => undefined);
+      return customFieldsService.archive(definitionId, { confirm }).then(() => undefined);
     },
-    onMutate: (definitionId) =>
+    onMutate: ({ definitionId }) =>
       patchCachedDefinition(queryClient, folderId, definitionId, { archived: true }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) });
+      invalidateFolderFieldsAndItems(queryClient, folderId);
       toast.success(
         isOffline()
           ? "Arquivamento salvo offline — será sincronizado quando a conexão voltar."
           : "Campo arquivado."
       );
     },
-    onError: (error, _definitionId, context) => {
+    onError: (error, _vars, context) => {
       if (context?.previous) {
         queryClient.setQueryData(queryKeys.customFields.all(folderId), context.previous);
       }
       toast.error(getErrorMessage(error));
     },
+  });
+}
+
+export function useUnarchiveCustomFieldMutation(folderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (definitionId: string) =>
+      customFieldsService.unarchive(definitionId).then(() => undefined),
+    onSuccess: () => {
+      invalidateFolderFieldsAndItems(queryClient, folderId);
+      toast.success("Campo reativado.");
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+}
+
+export function useRenameCustomFieldMutation(folderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ definitionId, name }: { definitionId: string; name: string }) =>
+      customFieldsService.rename(definitionId, name),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) });
+      toast.success("Campo renomeado.");
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+}
+
+export function useReorderCustomFieldsMutation(folderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (definitionIds: string[]) => customFieldsService.reorder(folderId, definitionIds),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+}
+
+// O que a remoção do papel afeta; só consulta quando o diálogo abre.
+export function useFieldDependentsQuery(definitionId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...queryKeys.customFields.byFolderAll(), "dependents", definitionId] as const,
+    queryFn: () => customFieldsService.dependents(definitionId),
+    enabled,
+    gcTime: 0,
   });
 }
 

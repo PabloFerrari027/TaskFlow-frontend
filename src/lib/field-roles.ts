@@ -1,0 +1,80 @@
+// Regras puras da lista única de campos da pasta (campos com papel + comuns).
+// Sem React nem alias de caminho: roda direto no `node --test`.
+import type { CustomFieldDefinition, FieldRole } from "../types/custom-field.ts";
+import type { ItemPriority } from "../types/item.ts";
+
+/** Rótulos padrão da prioridade (usados quando a pasta não tem a definição). */
+export const ITEM_PRIORITY_LABEL: Record<ItemPriority, string> = {
+  LOW: "Baixa",
+  MEDIUM: "Média",
+  HIGH: "Alta",
+  URGENT: "Urgente",
+};
+
+/** Por `position`; empate mantém a ordem recebida. */
+export function sortFields(defs: CustomFieldDefinition[]): CustomFieldDefinition[] {
+  return defs
+    .map((def, index) => ({ def, index }))
+    .sort((a, b) => a.def.position - b.def.position || a.index - b.index)
+    .map(({ def }) => def);
+}
+
+/** Campos da pasta (os de item ficam fora desta fase), ordenados. */
+export function folderFields(defs: CustomFieldDefinition[]): CustomFieldDefinition[] {
+  return sortFields(defs.filter((def) => def.itemId === null));
+}
+
+export function activeFolderFields(defs: CustomFieldDefinition[]): CustomFieldDefinition[] {
+  return folderFields(defs).filter((def) => !def.archived);
+}
+
+/** O que as telas antigas mostravam: ativos, sem papel e sem item. */
+export function commonFields(defs: CustomFieldDefinition[]): CustomFieldDefinition[] {
+  return activeFolderFields(defs).filter((def) => def.role === null);
+}
+
+/** Papel ausente ⇔ só existe definição arquivada dele; sem definição = presente. */
+export function hasRole(defs: CustomFieldDefinition[], role: FieldRole): boolean {
+  const ofRole = defs.filter((def) => def.role === role && def.itemId === null);
+  return ofRole.length === 0 || ofRole.some((def) => !def.archived);
+}
+
+export function roleField(
+  defs: CustomFieldDefinition[],
+  role: FieldRole
+): CustomFieldDefinition | undefined {
+  return defs.find((def) => def.role === role && def.itemId === null && !def.archived);
+}
+
+const PRIORITY_KEYS = Object.keys(ITEM_PRIORITY_LABEL) as ItemPriority[];
+
+/** Opções da prioridade: ordem e rótulos da definição; sem ela, os padrões. */
+export function priorityOptions(
+  def?: CustomFieldDefinition
+): { key: ItemPriority; label: string }[] {
+  if (!def || !def.options || !def.optionKeys) {
+    return PRIORITY_KEYS.map((key) => ({ key, label: ITEM_PRIORITY_LABEL[key] }));
+  }
+  const keys = def.optionKeys;
+  return def.options
+    .filter((label) => keys[label] !== undefined)
+    .map((label) => ({ key: keys[label] as ItemPriority, label }));
+}
+
+export function priorityLabel(def: CustomFieldDefinition | undefined, key: ItemPriority): string {
+  return priorityOptions(def).find((option) => option.key === key)?.label ?? ITEM_PRIORITY_LABEL[key];
+}
+
+/** Ids dos campos ativos da pasta após mover um passo; nos extremos, a ordem inalterada. */
+export function reorderIds(
+  defs: CustomFieldDefinition[],
+  movedId: string,
+  direction: "up" | "down"
+): string[] {
+  const ids = activeFolderFields(defs).map((def) => def.id);
+  const from = ids.indexOf(movedId);
+  const to = direction === "up" ? from - 1 : from + 1;
+  if (from === -1 || to < 0 || to >= ids.length) return ids;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  return ids;
+}
