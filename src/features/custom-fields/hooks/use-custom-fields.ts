@@ -64,7 +64,8 @@ function invalidateFolderFieldsAndItems(
   folderId: string
 ) {
   queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) });
-  queryClient.invalidateQueries({ queryKey: queryKeys.items.all(folderId) });
+  // Cards, detalhe, timeline, subitens e valores de campos ficam sob a raiz `items`.
+  queryClient.invalidateQueries({ queryKey: queryKeys.items.root() });
 }
 
 function findCachedDefinition(
@@ -144,8 +145,12 @@ export function useUpdateCustomFieldOptionsMutation(folderId: string) {
           : undefined
       );
     },
-    onMutate: ({ definitionId, payload }) =>
-      patchCachedDefinition(queryClient, folderId, definitionId, payload),
+    onMutate: ({ definitionId, payload }) => {
+      // Campo com papel (PRIORITY) mantém as chaves por nome: sem patch otimista,
+      // o servidor devolve o mapa novo e os seletores não perdem a opção renomeada.
+      if (findCachedDefinition(queryClient, folderId, definitionId)?.role) return undefined;
+      return patchCachedDefinition(queryClient, folderId, definitionId, payload);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) });
       toast.success(
@@ -172,7 +177,7 @@ export function useArchiveCustomFieldMutation(folderId: string) {
     mutationFn: ({ definitionId, confirm }: { definitionId: string; confirm?: boolean }) => {
       const current = findCachedDefinition(queryClient, folderId, definitionId);
       // Campo com papel exige confirmação do servidor: nunca vai para a fila offline.
-      if (isOffline() && workspaceId && current && current.role === null) {
+      if (isOffline() && workspaceId && current && !current.role) {
         queueEntityUpdate({
           workspaceId,
           entityType: "CUSTOM_FIELD_DEFINITION",
@@ -215,7 +220,7 @@ export function useUnarchiveCustomFieldMutation(folderId: string) {
       customFieldsService.unarchive(definitionId).then(() => undefined),
     onSuccess: () => {
       invalidateFolderFieldsAndItems(queryClient, folderId);
-      toast.success("Campo reativado.");
+      toast.success("Campo devolvido à pasta.");
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });
@@ -240,9 +245,8 @@ export function useReorderCustomFieldsMutation(folderId: string) {
 
   return useMutation({
     mutationFn: (definitionIds: string[]) => customFieldsService.reorder(folderId, definitionIds),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) });
-    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) }),
     onError: (error) => toast.error(getErrorMessage(error)),
   });
 }
