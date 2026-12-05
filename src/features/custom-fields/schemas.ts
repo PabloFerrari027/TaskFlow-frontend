@@ -20,7 +20,7 @@ export const CUSTOM_FIELD_TYPE_LABEL: Record<CustomFieldType, string> = {
   CHECKBOX: "Caixa de seleção",
   PEOPLE: "Pessoas",
   // Só aparecem em campos com papel (não são oferecidos na criação).
-  STATUS: "Etapa (fluxo)",
+  STATUS: "Status",
   DURATION: "Duração",
 };
 

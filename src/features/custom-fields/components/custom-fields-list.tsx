@@ -36,6 +36,11 @@ import type { CustomFieldDefinition, FieldRole } from "@/types/custom-field";
 
 const SELECT_TYPES = ["SINGLE_SELECT", "MULTI_SELECT"];
 
+// Só nesta tela o STATUS aparece como etapa do fluxo.
+function typeLabel(type: CustomFieldDefinition["type"]) {
+  return type === "STATUS" ? "Etapa (fluxo)" : CUSTOM_FIELD_TYPE_LABEL[type];
+}
+
 // Dica discreta do que cada papel alimenta no produto.
 const ROLE_HINT: Record<FieldRole, string> = {
   STATUS: "Usado no fluxo de etapas, no quadro e nos filtros por etapa.",
@@ -114,7 +119,7 @@ export function CustomFieldsList({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-foreground">{definition.name}</span>
-                  <Badge variant="secondary">{CUSTOM_FIELD_TYPE_LABEL[definition.type]}</Badge>
+                  <Badge variant="secondary">{typeLabel(definition.type)}</Badge>
                 </div>
                 {definition.role ? (
                   <p className="mt-1 text-xs text-muted-foreground">{ROLE_HINT[definition.role]}</p>
@@ -206,7 +211,7 @@ export function CustomFieldsList({
             <Card key={definition.id} className="flex-row items-center justify-between gap-3 p-4">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="font-medium text-muted-foreground">{definition.name}</span>
-                <Badge variant="outline">{CUSTOM_FIELD_TYPE_LABEL[definition.type]}</Badge>
+                <Badge variant="outline">{typeLabel(definition.type)}</Badge>
               </div>
               {canManage ? (
                 <Button

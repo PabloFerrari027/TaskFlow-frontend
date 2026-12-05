@@ -184,12 +184,15 @@ export function useArchiveCustomFieldMutation(folderId: string) {
     },
     onMutate: ({ definitionId }) =>
       patchCachedDefinition(queryClient, folderId, definitionId, { archived: true }),
-    onSuccess: () => {
+    onSuccess: (_data, { definitionId }) => {
+      const hasRole = Boolean(findCachedDefinition(queryClient, folderId, definitionId)?.role);
       invalidateFolderFieldsAndItems(queryClient, folderId);
       toast.success(
         isOffline()
           ? "Arquivamento salvo offline — será sincronizado quando a conexão voltar."
-          : "Campo arquivado."
+          : hasRole
+            ? "Campo tirado da pasta."
+            : "Campo arquivado."
       );
     },
     onError: (error, _vars, context) => {

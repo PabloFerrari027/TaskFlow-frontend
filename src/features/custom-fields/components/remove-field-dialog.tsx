@@ -78,8 +78,17 @@ export function RemoveFieldDialog({
         {dependentsQuery.isLoading ? (
           <Skeleton className="h-16 w-full" />
         ) : dependentsQuery.isError ? (
-          <p className="text-sm text-destructive">
-            Não foi possível verificar o que usa este campo. Tente novamente.
+          <div className="flex items-center gap-2">
+            <p className="text-sm text-destructive">
+              Não foi possível verificar o que usa este campo.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => dependentsQuery.refetch()}>
+              Tentar de novo
+            </Button>
+          </div>
+        ) : definition.role && !dependents ? (
+          <p className="text-sm text-muted-foreground">
+            Precisa de conexão para ver o que depende deste campo.
           </p>
         ) : dependents && hasDependents(dependents) ? (
           <div className="space-y-3">
@@ -123,7 +132,12 @@ export function RemoveFieldDialog({
           <Button
             variant="destructive"
             onClick={handleRemove}
-            disabled={dependentsQuery.isLoading || dependentsQuery.isError || archiveMutation.isPending}
+            disabled={
+              dependentsQuery.isLoading ||
+              dependentsQuery.isError ||
+              Boolean(definition.role && !dependents) ||
+              archiveMutation.isPending
+            }
             loading={archiveMutation.isPending}
           >
             Tirar campo
