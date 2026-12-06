@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { folderFieldRows, type FieldRow } from "@/lib/field-roles";
+import { Plus } from "lucide-react";
+import { itemFieldRows, type FieldRow } from "@/lib/field-roles";
 import { Button } from "@/components/ui/button";
 import {
   useFolderFieldRoles,
   useItemCustomFieldValuesQuery,
+  useItemOwnFieldsQuery,
   useSetItemCustomFieldValueMutation,
 } from "@/features/custom-fields/hooks/use-custom-fields";
 import { ItemCustomFieldValueInput } from "@/features/custom-fields/components/item-custom-field-value-input";
@@ -21,26 +23,50 @@ import {
   ItemStartDateField,
   ItemStoryPointsField,
 } from "@/features/items/components/item-planning-fields";
+import { AddItemFieldDialog } from "@/features/items/components/add-item-field-dialog";
+import { ItemOnlyFieldMenu } from "@/features/items/components/item-only-field-menu";
+import { useFolderPermission } from "@/features/folders/hooks/use-folder-permission";
 import { getErrorMessage } from "@/lib/errors";
 import type { Item } from "@/types/item";
 
 /** One "label → value" line of the properties list (Notion/Linear style). */
-function PropertyRow({ label, children }: { label: string; children: React.ReactNode }) {
+function PropertyRow({
+  label,
+  tag,
+  actions,
+  children,
+}: {
+  label: string;
+  /** Marca discreta abaixo do nome (ex.: "Só deste item"). */
+  tag?: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <div className="min-w-0 max-w-sm">{children}</div>
+      <div className="min-w-0">
+        <span className="block truncate text-sm text-muted-foreground">{label}</span>
+        {tag ? <span className="block text-[11px] text-muted-foreground/80">{tag}</span> : null}
+      </div>
+      <div className="flex min-w-0 max-w-sm items-center gap-1">
+        <div className="min-w-0 flex-1">{children}</div>
+        {actions}
+      </div>
     </div>
   );
 }
 
 // One list with the folder's fields (roles + common ones), in the folder's
-// order and with the folder's names. A role that was taken out of the folder
-// has an archived definition and simply doesn't show up here.
+// order and with the folder's names, then the fields only this item has. A
+// role that was taken out of the folder has an archived definition and simply
+// doesn't show up here.
 export function ItemFieldsList({ folderId, item }: { folderId: string; item: Item }) {
   const { fields, isLoading, isError, error, refetch, hasRole } = useFolderFieldRoles(folderId);
   const valuesQuery = useItemCustomFieldValuesQuery(item.id);
   const setValueMutation = useSetItemCustomFieldValueMutation(item.id);
+  const ownFieldsQuery = useItemOwnFieldsQuery(item.id);
+  const { canManage, canEdit } = useFolderPermission(folderId);
+  const [addOpen, setAddOpen] = React.useState(false);
 
   if (isLoading) {
     return (
@@ -144,12 +170,51 @@ export function ItemFieldsList({ folderId, item }: { folderId: string; item: Ite
         </div>
       ) : null}
       <div className="divide-y border-y">
-        {folderFieldRows(fields).map((row) => (
-          <PropertyRow key={row.key} label={row.label}>
+        {itemFieldRows(fields, ownFieldsQuery.data ?? []).map((row) => (
+          <PropertyRow
+            key={row.key}
+            label={row.label}
+            tag={row.itemOnly ? "Só deste item" : undefined}
+            actions={
+              row.itemOnly && row.definition && canEdit ? (
+                <ItemOnlyFieldMenu
+                  folderId={folderId}
+                  definition={row.definition}
+                  canPromote={canManage}
+                />
+              ) : undefined
+            }
+          >
             {renderEditor(row)}
           </PropertyRow>
         ))}
       </div>
+      {ownFieldsQuery.isError ? (
+        <div className="flex items-center justify-between gap-3 py-2 text-sm text-muted-foreground">
+          <span>Não foi possível carregar os campos deste item.</span>
+          <Button size="sm" variant="ghost" onClick={() => ownFieldsQuery.refetch()}>
+            Tentar de novo
+          </Button>
+        </div>
+      ) : null}
+      {canEdit ? (
+        <>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="mt-1 text-muted-foreground"
+            onClick={() => setAddOpen(true)}
+          >
+            <Plus /> Campo neste item
+          </Button>
+          <AddItemFieldDialog
+            folderId={folderId}
+            itemId={item.id}
+            open={addOpen}
+            onOpenChange={setAddOpen}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

@@ -284,10 +284,18 @@ export function useRenameCustomFieldMutation(folderId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ definitionId, name }: { definitionId: string; name: string }) =>
-      customFieldsService.rename(definitionId, name),
-    onSuccess: () => {
+    mutationFn: ({
+      definitionId,
+      name,
+    }: {
+      definitionId: string;
+      name: string;
+      /** Campo só de um item: atualiza também a lista própria do item. */
+      itemId?: string | null;
+    }) => customFieldsService.rename(definitionId, name),
+    onSuccess: (_data, { itemId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) });
+      if (itemId) queryClient.invalidateQueries({ queryKey: queryKeys.items.ownFields(itemId) });
       toast.success("Campo renomeado.");
     },
     onError: (error) => toast.error(getErrorMessage(error)),
