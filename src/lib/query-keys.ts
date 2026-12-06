@@ -86,6 +86,8 @@ export const queryKeys = {
     subitems: (itemId: string) => ["items", itemId, "subitems"] as const,
     customFieldValues: (itemId: string) =>
       ["items", itemId, "custom-field-values"] as const,
+    // Campos só do item; sob a raiz `items`, então a invalidação ampla o renova.
+    ownFields: (itemId: string) => ["items", itemId, "own-custom-fields"] as const,
     dependencies: (itemId: string) => ["items", itemId, "dependencies"] as const,
     // Under the `items` root, so every item-wide invalidation refreshes it too.
     timeline: (folderId: string) => ["items", "timeline", folderId] as const,

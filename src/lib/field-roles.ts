@@ -152,3 +152,50 @@ export function withoutAbsentRoleFilters<T extends RoleFilters>(
   }
   return next;
 }
+
+// Corpo de erro do back (`{ code, details }`) de um AxiosError, sem importar axios.
+function errorBody(error: unknown): { code?: unknown; details?: unknown } | null {
+  if (typeof error !== "object" || error === null) return null;
+  const data = (error as { response?: { data?: unknown } }).response?.data;
+  return typeof data === "object" && data !== null ? data : null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** Conflitos do 409 CUSTOM_FIELD_PROMOTION_CONFLICT; qualquer outro erro: null. */
+export function promotionConflicts(
+  error: unknown
+): { definitionId: string; itemId: string; type: string }[] | null {
+  const body = errorBody(error);
+  if (body?.code !== "CUSTOM_FIELD_PROMOTION_CONFLICT") return null;
+  const list = isRecord(body.details) ? body.details.conflicts : undefined;
+  if (!Array.isArray(list)) return null;
+  const ok = list.every(
+    (c) =>
+      isRecord(c) &&
+      typeof c.definitionId === "string" &&
+      typeof c.itemId === "string" &&
+      typeof c.type === "string"
+  );
+  return ok ? list : null;
+}
+
+/** Visões salvas do 409 CUSTOM_FIELD_IN_USE (name null = visão pessoal de outra pessoa). */
+export function fieldInUseViews(
+  error: unknown
+): { id: string; name: string | null; restricted: boolean }[] | null {
+  const body = errorBody(error);
+  if (body?.code !== "CUSTOM_FIELD_IN_USE") return null;
+  const list = isRecord(body.details) ? body.details.savedViews : undefined;
+  if (!Array.isArray(list)) return null;
+  const ok = list.every(
+    (v) =>
+      isRecord(v) &&
+      typeof v.id === "string" &&
+      (typeof v.name === "string" || v.name === null) &&
+      typeof v.restricted === "boolean"
+  );
+  return ok ? list : null;
+}

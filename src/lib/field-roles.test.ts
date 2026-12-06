@@ -3,11 +3,13 @@ import { describe, it } from "node:test";
 import {
   activeFolderFields,
   commonFields,
+  fieldInUseViews,
   folderFieldRows,
   hasRole,
   ITEM_PRIORITY_LABEL,
   priorityLabel,
   priorityOptions,
+  promotionConflicts,
   reorderIds,
   roleField,
   sortFields,
@@ -229,5 +231,43 @@ describe("roleLabel", () => {
   it("usa o nome da definição ou o rótulo padrão", () => {
     assert.equal(roleLabel(def({ role: "DUE_DATE", name: "Entrega" }), "DUE_DATE"), "Entrega");
     assert.equal(roleLabel(undefined, "DUE_DATE"), "Prazo");
+  });
+});
+
+function apiError(code: string, details: unknown, status = 409) {
+  return { isAxiosError: true, response: { status, data: { code, message: "x", details } } };
+}
+
+describe("promotionConflicts", () => {
+  it("lê os conflitos do 409 CUSTOM_FIELD_PROMOTION_CONFLICT", () => {
+    const conflicts = [{ definitionId: "d1", itemId: "i1", type: "NUMBER" }];
+    assert.deepEqual(
+      promotionConflicts(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts })),
+      conflicts
+    );
+  });
+
+  it("outro erro, outro código ou corpo malformado: null", () => {
+    assert.equal(promotionConflicts(new Error("x")), null);
+    assert.equal(promotionConflicts(apiError("CUSTOM_FIELD_NAME_TAKEN", { definitionId: "d" })), null);
+    assert.equal(promotionConflicts(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts: "x" })), null);
+    assert.equal(promotionConflicts(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", undefined)), null);
+    assert.equal(promotionConflicts(null), null);
+  });
+});
+
+describe("fieldInUseViews", () => {
+  it("lê as visões do 409 CUSTOM_FIELD_IN_USE (nome pode ser null)", () => {
+    const savedViews = [
+      { id: "v1", name: "Minha", restricted: false },
+      { id: "v2", name: null, restricted: true },
+    ];
+    assert.deepEqual(fieldInUseViews(apiError("CUSTOM_FIELD_IN_USE", { savedViews })), savedViews);
+  });
+
+  it("outro erro ou corpo malformado: null", () => {
+    assert.equal(fieldInUseViews(new Error("x")), null);
+    assert.equal(fieldInUseViews(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts: [] })), null);
+    assert.equal(fieldInUseViews(apiError("CUSTOM_FIELD_IN_USE", { savedViews: [{ id: 1 }] })), null);
   });
 });
