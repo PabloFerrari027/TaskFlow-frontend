@@ -263,3 +263,14 @@ export function fieldInUseSentence(inUse: {
   }
   return parts.join(" ");
 }
+
+/** Toast de sucesso de "Deixar só em um item": cita o item e quantos ganharam cópia. */
+export function restrictedMessage(itemTitle: string, copies: number): string {
+  const rest =
+    copies === 0
+      ? "Nenhum outro item tinha valor."
+      : copies === 1
+        ? "1 item ganhou uma cópia."
+        : `${copies} itens ganharam uma cópia.`;
+  return `Campo deixado só em “${itemTitle}”. ${rest}`;
+}

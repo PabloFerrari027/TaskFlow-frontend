@@ -25,7 +25,7 @@ import { useCurrentWorkspace } from "@/features/workspaces/context/current-works
 import { MIN_SEARCH_LENGTH, useWorkspaceSearchQuery } from "@/features/search/hooks/use-search";
 import { useRestrictFieldMutation } from "@/features/custom-fields/hooks/use-custom-fields";
 import { getErrorMessage } from "@/lib/errors";
-import { fieldInUse, fieldInUseSentence } from "@/lib/field-roles";
+import { fieldInUse, fieldInUseSentence, restrictedMessage } from "@/lib/field-roles";
 import type { CustomFieldDefinition } from "@/types/custom-field";
 
 interface RestrictFieldDialogProps {
@@ -33,10 +33,6 @@ interface RestrictFieldDialogProps {
   definition: CustomFieldDefinition;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-function copiesSentence(copies: number) {
-  return copies === 1 ? "1 item ganhou uma cópia." : `${copies} itens ganharam uma cópia.`;
 }
 
 // "Deixar só em um item": o campo comum da pasta passa a ser só do item
@@ -73,7 +69,7 @@ export function RestrictFieldDialog({
       { definitionId: definition.id, itemId: item.id },
       {
         onSuccess: ({ copies }) => {
-          toast.success(`Campo deixado só em “${item.title}”. ${copiesSentence(copies)}`);
+          toast.success(restrictedMessage(item.title, copies));
           onOpenChange(false);
         },
         onError: (error) => {

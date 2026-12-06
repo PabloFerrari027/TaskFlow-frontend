@@ -4,6 +4,7 @@ import {
   activeFolderFields,
   commonFields,
   fieldInUse,
+  restrictedMessage,
   fieldInUseSentence,
   folderFieldRows,
   hasRole,
@@ -380,5 +381,19 @@ describe("itemFieldRows", () => {
     const shared = def({ name: "Cliente" });
     const rows = itemFieldRows([shared], [shared]);
     assert.equal(rows.filter((r) => r.key === shared.id).length, 1);
+  });
+});
+
+describe("restrictedMessage", () => {
+  it("sem cópias: diz que nenhum outro item tinha valor", () => {
+    assert.equal(
+      restrictedMessage("Casa", 0),
+      "Campo deixado só em “Casa”. Nenhum outro item tinha valor."
+    );
+  });
+
+  it("com cópias: singular e plural", () => {
+    assert.equal(restrictedMessage("Casa", 1), "Campo deixado só em “Casa”. 1 item ganhou uma cópia.");
+    assert.equal(restrictedMessage("Casa", 3), "Campo deixado só em “Casa”. 3 itens ganharam uma cópia.");
   });
 });
