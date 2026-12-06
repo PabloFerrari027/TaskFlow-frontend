@@ -14,8 +14,6 @@ export function canManageWorkspace(role: WorkspaceRole | null | undefined) {
   return Boolean(role && MANAGER_ROLES.includes(role));
 }
 
-// Deleting a workspace requires OWNER specifically — ADMIN is not enough,
-// unlike every other "manage" action above.
 // Same order as the API's effective folder role: the workspace role wins;
 // without one, the folder membership counts. GUEST only reads. With neither
 // known (still loading, inherited membership), nothing is hidden — the API
@@ -28,6 +26,8 @@ export function canEditFolderItems(
   return folderRole !== "GUEST";
 }
 
+// Deleting a workspace requires OWNER specifically — ADMIN is not enough,
+// unlike every other "manage" action above.
 export function canDeleteWorkspace(role: WorkspaceRole | null | undefined) {
   return role === "OWNER";
 }
