@@ -172,15 +172,23 @@ export function withoutAbsentRoleFilters<T extends RoleFilters>(
   return next;
 }
 
-// Corpo de erro do back (`{ code, details }`) de um AxiosError, sem importar axios.
-function errorBody(error: unknown): { code?: unknown; details?: unknown } | null {
-  if (typeof error !== "object" || error === null) return null;
-  const data = (error as { response?: { data?: unknown } }).response?.data;
-  return typeof data === "object" && data !== null ? data : null;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+// Corpo de erro do back de um AxiosError, sem importar axios. O
+// DomainExceptionFilter espalha os detalhes no nível de cima
+// (`{ statusCode, code, message, ...details }`).
+function errorBody(error: unknown): Record<string, unknown> | null {
+  if (!isRecord(error)) return null;
+  const data = (error as { response?: { data?: unknown } }).response?.data;
+  return isRecord(data) ? data : null;
+}
+
+/** Um detalhe do erro: no nível de cima do corpo; aceita também dentro de `details`. */
+function errorDetail(body: Record<string, unknown>, key: string): unknown {
+  if (body[key] !== undefined) return body[key];
+  return isRecord(body.details) ? body.details[key] : undefined;
 }
 
 /** Conflitos do 409 CUSTOM_FIELD_PROMOTION_CONFLICT; qualquer outro erro: null. */
@@ -189,7 +197,7 @@ export function promotionConflicts(
 ): { definitionId: string; itemId: string; type: string }[] | null {
   const body = errorBody(error);
   if (body?.code !== "CUSTOM_FIELD_PROMOTION_CONFLICT") return null;
-  const list = isRecord(body.details) ? body.details.conflicts : undefined;
+  const list = errorDetail(body, "conflicts");
   if (!Array.isArray(list)) return null;
   const ok = list.every(
     (c) =>
@@ -207,7 +215,7 @@ export function fieldInUseViews(
 ): { id: string; name: string | null; restricted: boolean }[] | null {
   const body = errorBody(error);
   if (body?.code !== "CUSTOM_FIELD_IN_USE") return null;
-  const list = isRecord(body.details) ? body.details.savedViews : undefined;
+  const list = errorDetail(body, "savedViews");
   if (!Array.isArray(list)) return null;
   const ok = list.every(
     (v) =>

@@ -236,7 +236,17 @@ describe("roleLabel", () => {
   });
 });
 
+// Formato real do back (DomainExceptionFilter): os detalhes vêm no nível de
+// cima do corpo, ao lado de `code` — `{ statusCode, code, message, ...details }`.
 function apiError(code: string, details: unknown, status = 409) {
+  const extra = typeof details === "object" && details !== null ? details : {};
+  return {
+    isAxiosError: true,
+    response: { status, data: { statusCode: status, code, message: "x", ...extra } },
+  };
+}
+
+function nestedApiError(code: string, details: unknown, status = 409) {
   return { isAxiosError: true, response: { status, data: { code, message: "x", details } } };
 }
 
@@ -256,6 +266,14 @@ describe("promotionConflicts", () => {
     assert.equal(promotionConflicts(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", undefined)), null);
     assert.equal(promotionConflicts(null), null);
   });
+
+  it("também aceita os detalhes aninhados em `details`", () => {
+    const conflicts = [{ definitionId: "d1", itemId: "i1", type: "NUMBER" }];
+    assert.deepEqual(
+      promotionConflicts(nestedApiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts })),
+      conflicts
+    );
+  });
 });
 
 describe("fieldInUseViews", () => {
@@ -265,6 +283,7 @@ describe("fieldInUseViews", () => {
       { id: "v2", name: null, restricted: true },
     ];
     assert.deepEqual(fieldInUseViews(apiError("CUSTOM_FIELD_IN_USE", { savedViews })), savedViews);
+    assert.deepEqual(fieldInUseViews(nestedApiError("CUSTOM_FIELD_IN_USE", { savedViews })), savedViews);
   });
 
   it("outro erro ou corpo malformado: null", () => {
