@@ -1,6 +1,6 @@
 # 0009. Campo só do item: criar, levar para a pasta e deixar só em um item
 
-- **Status:** Proposto
+- **Status:** Aceita
 - **Data:** 2026-12-05
 - **Módulo:** campos-da-pasta
 - **PR:** feat/campos-da-pasta
