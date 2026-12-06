@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import {
   activeFolderFields,
   commonFields,
-  fieldInUseViews,
+  fieldInUse,
   fieldInUseSentence,
   folderFieldRows,
   hasRole,
@@ -276,48 +276,85 @@ describe("promotionConflicts", () => {
   });
 });
 
-describe("fieldInUseViews", () => {
-  it("lê as visões do 409 CUSTOM_FIELD_IN_USE (nome pode ser null)", () => {
-    const savedViews = [
-      { id: "v1", name: "Minha", restricted: false },
-      { id: "v2", name: null, restricted: true },
-    ];
-    assert.deepEqual(fieldInUseViews(apiError("CUSTOM_FIELD_IN_USE", { savedViews })), savedViews);
-    assert.deepEqual(fieldInUseViews(nestedApiError("CUSTOM_FIELD_IN_USE", { savedViews })), savedViews);
+describe("fieldInUse", () => {
+  const savedViews = [
+    { id: "v1", name: "Minha", restricted: false },
+    { id: "v2", name: null, restricted: true },
+  ];
+  const recurrences = [{ id: "r1", title: "Relatório semanal" }];
+
+  it("lê visões e recorrências do 409 CUSTOM_FIELD_IN_USE (nome da visão pode ser null)", () => {
+    assert.deepEqual(fieldInUse(apiError("CUSTOM_FIELD_IN_USE", { savedViews, recurrences })), {
+      savedViews,
+      recurrences,
+    });
+    assert.deepEqual(fieldInUse(nestedApiError("CUSTOM_FIELD_IN_USE", { savedViews, recurrences })), {
+      savedViews,
+      recurrences,
+    });
+  });
+
+  it("back sem `recurrences` (versão anterior): lista vazia", () => {
+    assert.deepEqual(fieldInUse(apiError("CUSTOM_FIELD_IN_USE", { savedViews })), {
+      savedViews,
+      recurrences: [],
+    });
   });
 
   it("outro erro ou corpo malformado: null", () => {
-    assert.equal(fieldInUseViews(new Error("x")), null);
-    assert.equal(fieldInUseViews(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts: [] })), null);
-    assert.equal(fieldInUseViews(apiError("CUSTOM_FIELD_IN_USE", { savedViews: [{ id: 1 }] })), null);
+    assert.equal(fieldInUse(new Error("x")), null);
+    assert.equal(fieldInUse(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts: [] })), null);
+    assert.equal(fieldInUse(apiError("CUSTOM_FIELD_IN_USE", { savedViews: [{ id: 1 }] })), null);
+    assert.equal(
+      fieldInUse(apiError("CUSTOM_FIELD_IN_USE", { savedViews, recurrences: [{ id: "r1" }] })),
+      null
+    );
   });
 });
 
 describe("fieldInUseSentence", () => {
   const view = (name: string | null) => ({ id: name ?? "x", name, restricted: name === null });
+  const views = (...list: ReturnType<typeof view>[]) => ({ savedViews: list, recurrences: [] });
 
   it("lista os nomes das visões", () => {
     assert.equal(
-      fieldInUseSentence([view("A"), view("B")]),
+      fieldInUseSentence(views(view("A"), view("B"))),
       "Usado nas visões: A, B. Tire o filtro dessas visões antes."
     );
   });
 
   it("visão pessoal de outra pessoa entra sem nome, contada", () => {
     assert.equal(
-      fieldInUseSentence([view("A"), view(null)]),
+      fieldInUseSentence(views(view("A"), view(null))),
       "Usado nas visões: A, uma visão pessoal de outra pessoa. Tire o filtro dessas visões antes."
     );
     assert.equal(
-      fieldInUseSentence([view(null), view("A"), view(null)]),
+      fieldInUseSentence(views(view(null), view("A"), view(null))),
       "Usado nas visões: A, 2 visões pessoais de outras pessoas. Tire o filtro dessas visões antes."
     );
   });
 
   it("restrita conta como de outra pessoa mesmo com nome", () => {
     assert.equal(
-      fieldInUseSentence([{ name: "Oculta", restricted: true }]),
+      fieldInUseSentence({ savedViews: [{ name: "Oculta", restricted: true }], recurrences: [] }),
       "Usado nas visões: uma visão pessoal de outra pessoa. Tire o filtro dessas visões antes."
+    );
+  });
+
+  it("recorrências entram depois das visões", () => {
+    assert.equal(
+      fieldInUseSentence({
+        savedViews: [view("A")],
+        recurrences: [{ title: "Relatório" }, { title: "Backup" }],
+      }),
+      "Usado nas visões: A. Tire o filtro dessas visões antes. Usado nas recorrências: Relatório, Backup."
+    );
+  });
+
+  it("só recorrências", () => {
+    assert.equal(
+      fieldInUseSentence({ savedViews: [], recurrences: [{ title: "Relatório" }] }),
+      "Usado nas recorrências: Relatório."
     );
   });
 });

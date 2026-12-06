@@ -25,7 +25,7 @@ import { useCurrentWorkspace } from "@/features/workspaces/context/current-works
 import { MIN_SEARCH_LENGTH, useWorkspaceSearchQuery } from "@/features/search/hooks/use-search";
 import { useRestrictFieldMutation } from "@/features/custom-fields/hooks/use-custom-fields";
 import { getErrorMessage } from "@/lib/errors";
-import { fieldInUseSentence, fieldInUseViews } from "@/lib/field-roles";
+import { fieldInUse, fieldInUseSentence } from "@/lib/field-roles";
 import type { CustomFieldDefinition } from "@/types/custom-field";
 
 interface RestrictFieldDialogProps {
@@ -41,7 +41,7 @@ function copiesSentence(copies: number) {
 
 // "Deixar só em um item": o campo comum da pasta passa a ser só do item
 // escolhido; os outros itens com valor ganham uma cópia só deles. Um 409 de
-// campo usado em visões salvas lista as visões no próprio diálogo.
+// campo usado em visões salvas ou recorrências lista quem usa no próprio diálogo.
 export function RestrictFieldDialog({
   folderId,
   definition,
@@ -77,9 +77,9 @@ export function RestrictFieldDialog({
           onOpenChange(false);
         },
         onError: (error) => {
-          const views = fieldInUseViews(error);
-          if (views) {
-            setInUse(fieldInUseSentence(views));
+          const users = fieldInUse(error);
+          if (users) {
+            setInUse(fieldInUseSentence(users));
             return;
           }
           toast.error(getErrorMessage(error));

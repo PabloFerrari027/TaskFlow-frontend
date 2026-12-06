@@ -209,36 +209,57 @@ export function promotionConflicts(
   return ok ? list : null;
 }
 
-/** Visões salvas do 409 CUSTOM_FIELD_IN_USE (name null = visão pessoal de outra pessoa). */
-export function fieldInUseViews(
-  error: unknown
-): { id: string; name: string | null; restricted: boolean }[] | null {
+export interface FieldInUse {
+  savedViews: { id: string; name: string | null; restricted: boolean }[];
+  recurrences: { id: string; title: string }[];
+}
+
+/**
+ * Quem usa o campo, do 409 CUSTOM_FIELD_IN_USE: visões salvas (name null =
+ * visão pessoal de outra pessoa) e recorrências que o preenchem. Outro erro: null.
+ */
+export function fieldInUse(error: unknown): FieldInUse | null {
   const body = errorBody(error);
   if (body?.code !== "CUSTOM_FIELD_IN_USE") return null;
-  const list = errorDetail(body, "savedViews");
-  if (!Array.isArray(list)) return null;
-  const ok = list.every(
+  const savedViews = errorDetail(body, "savedViews");
+  const recurrences = errorDetail(body, "recurrences") ?? [];
+  if (!Array.isArray(savedViews) || !Array.isArray(recurrences)) return null;
+  const viewsOk = savedViews.every(
     (v) =>
       isRecord(v) &&
       typeof v.id === "string" &&
       (typeof v.name === "string" || v.name === null) &&
       typeof v.restricted === "boolean"
   );
-  return ok ? list : null;
+  const recurrencesOk = recurrences.every(
+    (r) => isRecord(r) && typeof r.id === "string" && typeof r.title === "string"
+  );
+  return viewsOk && recurrencesOk ? { savedViews, recurrences } : null;
 }
 
 /**
  * Frase do 409 CUSTOM_FIELD_IN_USE: nomes das visões que a pessoa vê e, no fim,
- * as visões pessoais de outras pessoas só contadas (o back não manda o nome).
+ * as visões pessoais de outras pessoas só contadas (o back não manda o nome);
+ * depois, as recorrências que preenchem o campo.
  */
-export function fieldInUseSentence(views: { name: string | null; restricted: boolean }[]): string {
-  const names: string[] = [];
-  let hidden = 0;
-  for (const view of views) {
-    if (view.restricted || view.name === null) hidden += 1;
-    else names.push(view.name);
+export function fieldInUseSentence(inUse: {
+  savedViews: { name: string | null; restricted: boolean }[];
+  recurrences: { title: string }[];
+}): string {
+  const parts: string[] = [];
+  if (inUse.savedViews.length > 0) {
+    const names: string[] = [];
+    let hidden = 0;
+    for (const view of inUse.savedViews) {
+      if (view.restricted || view.name === null) hidden += 1;
+      else names.push(view.name);
+    }
+    if (hidden === 1) names.push("uma visão pessoal de outra pessoa");
+    else if (hidden > 1) names.push(`${hidden} visões pessoais de outras pessoas`);
+    parts.push(`Usado nas visões: ${names.join(", ")}. Tire o filtro dessas visões antes.`);
   }
-  if (hidden === 1) names.push("uma visão pessoal de outra pessoa");
-  else if (hidden > 1) names.push(`${hidden} visões pessoais de outras pessoas`);
-  return `Usado nas visões: ${names.join(", ")}. Tire o filtro dessas visões antes.`;
+  if (inUse.recurrences.length > 0) {
+    parts.push(`Usado nas recorrências: ${inUse.recurrences.map((r) => r.title).join(", ")}.`);
+  }
+  return parts.join(" ");
 }
