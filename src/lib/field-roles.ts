@@ -218,3 +218,19 @@ export function fieldInUseViews(
   );
   return ok ? list : null;
 }
+
+/**
+ * Frase do 409 CUSTOM_FIELD_IN_USE: nomes das visões que a pessoa vê e, no fim,
+ * as visões pessoais de outras pessoas só contadas (o back não manda o nome).
+ */
+export function fieldInUseSentence(views: { name: string | null; restricted: boolean }[]): string {
+  const names: string[] = [];
+  let hidden = 0;
+  for (const view of views) {
+    if (view.restricted || view.name === null) hidden += 1;
+    else names.push(view.name);
+  }
+  if (hidden === 1) names.push("uma visão pessoal de outra pessoa");
+  else if (hidden > 1) names.push(`${hidden} visões pessoais de outras pessoas`);
+  return `Usado nas visões: ${names.join(", ")}. Tire o filtro dessas visões antes.`;
+}

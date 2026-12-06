@@ -6,6 +6,7 @@ import {
   ArrowUp,
   EyeOff,
   ListTree,
+  Minimize2,
   Pencil,
   PenLine,
   Plus,
@@ -29,6 +30,7 @@ import { CUSTOM_FIELD_TYPE_LABEL } from "@/features/custom-fields/schemas";
 import { CreateCustomFieldDialog } from "@/features/custom-fields/components/create-custom-field-dialog";
 import { EditOptionsDialog } from "@/features/custom-fields/components/edit-options-dialog";
 import { RenameFieldDialog } from "@/features/custom-fields/components/rename-field-dialog";
+import { RestrictFieldDialog } from "@/features/custom-fields/components/restrict-field-dialog";
 import { OptionChip } from "@/features/custom-fields/components/option-chip";
 import { getOptionColor } from "@/features/custom-fields/lib/option-colors";
 import { activeFolderFields, folderFields, reorderIds } from "@/lib/field-roles";
@@ -80,6 +82,9 @@ export function CustomFieldsList({
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editingField, setEditingField] = React.useState<CustomFieldDefinition | null>(null);
   const [renamingField, setRenamingField] = React.useState<CustomFieldDefinition | null>(null);
+  const [restrictingField, setRestrictingField] = React.useState<CustomFieldDefinition | null>(
+    null
+  );
 
   return (
     <div className="space-y-4">
@@ -184,6 +189,17 @@ export function CustomFieldsList({
                       <Pencil />
                     </Button>
                   ) : null}
+                  {definition.role == null ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Deixar só em um item ${definition.name}`}
+                      title="Deixar só em um item"
+                      onClick={() => setRestrictingField(definition)}
+                    >
+                      <Minimize2 />
+                    </Button>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -246,6 +262,15 @@ export function CustomFieldsList({
           definition={renamingField}
           open={Boolean(renamingField)}
           onOpenChange={(open) => !open && setRenamingField(null)}
+        />
+      ) : null}
+      {restrictingField ? (
+        <RestrictFieldDialog
+          key={restrictingField.id}
+          folderId={folderId}
+          definition={restrictingField}
+          open={Boolean(restrictingField)}
+          onOpenChange={(open) => !open && setRestrictingField(null)}
         />
       ) : null}
       {editingField ? (

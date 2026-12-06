@@ -4,6 +4,7 @@ import {
   activeFolderFields,
   commonFields,
   fieldInUseViews,
+  fieldInUseSentence,
   folderFieldRows,
   hasRole,
   ITEM_PRIORITY_LABEL,
@@ -270,6 +271,35 @@ describe("fieldInUseViews", () => {
     assert.equal(fieldInUseViews(new Error("x")), null);
     assert.equal(fieldInUseViews(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts: [] })), null);
     assert.equal(fieldInUseViews(apiError("CUSTOM_FIELD_IN_USE", { savedViews: [{ id: 1 }] })), null);
+  });
+});
+
+describe("fieldInUseSentence", () => {
+  const view = (name: string | null) => ({ id: name ?? "x", name, restricted: name === null });
+
+  it("lista os nomes das visões", () => {
+    assert.equal(
+      fieldInUseSentence([view("A"), view("B")]),
+      "Usado nas visões: A, B. Tire o filtro dessas visões antes."
+    );
+  });
+
+  it("visão pessoal de outra pessoa entra sem nome, contada", () => {
+    assert.equal(
+      fieldInUseSentence([view("A"), view(null)]),
+      "Usado nas visões: A, uma visão pessoal de outra pessoa. Tire o filtro dessas visões antes."
+    );
+    assert.equal(
+      fieldInUseSentence([view(null), view("A"), view(null)]),
+      "Usado nas visões: A, 2 visões pessoais de outras pessoas. Tire o filtro dessas visões antes."
+    );
+  });
+
+  it("restrita conta como de outra pessoa mesmo com nome", () => {
+    assert.equal(
+      fieldInUseSentence([{ name: "Oculta", restricted: true }]),
+      "Usado nas visões: uma visão pessoal de outra pessoa. Tire o filtro dessas visões antes."
+    );
   });
 });
 

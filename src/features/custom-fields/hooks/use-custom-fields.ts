@@ -119,17 +119,15 @@ export function usePromoteFieldMutation(folderId: string) {
   });
 }
 
-// Sem toast de erro: a tela lista as visões do 409 CUSTOM_FIELD_IN_USE.
+// Sem toasts: a tela lista as visões do 409 CUSTOM_FIELD_IN_USE e o sucesso
+// cita o item escolhido e quantas cópias foram criadas.
 export function useRestrictFieldMutation(folderId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ definitionId, itemId }: { definitionId: string; itemId: string }) =>
       customFieldsService.restrictField(definitionId, itemId),
-    onSuccess: () => {
-      invalidateFolderFieldsAndItems(queryClient, folderId);
-      toast.success("Campo deixado só neste item.");
-    },
+    onSuccess: () => invalidateFolderFieldsAndItems(queryClient, folderId),
   });
 }
 
