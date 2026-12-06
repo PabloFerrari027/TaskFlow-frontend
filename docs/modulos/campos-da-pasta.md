@@ -1,15 +1,25 @@
 # Módulo campos da pasta (frontend)
 
-Estado atual. Contrato do backend: `API.md`, seção 10 "Custom Fields" e "Pasta sem um papel"; conceito em `docs/concepts/field-roles.md` do backend. Decisões: [ADR 0008](../adr/0008-lista-unica-de-campos-pelo-papel.md).
+Estado atual. Contrato do backend: `API.md`, seção 10 "Custom Fields" e "Pasta sem um papel"; conceito em `docs/concepts/field-roles.md` do backend. Decisões: [ADR 0008](../adr/0008-lista-unica-de-campos-pelo-papel.md) e [ADR 0009](../adr/0009-campo-so-do-item.md) (backend: ADR 0026).
 
 ## O que o usuário vê
 
 Cada pasta tem uma **lista única de campos**, na ordem e com o nome que a pasta definir. Os campos nativos do item (status/etapa, prioridade, responsável, prazo, início, marco, estimativa, pontos) e os campos personalizados comuns aparecem juntos. Cada campo nativo tem um **papel** (`FieldRole`); o campo comum não tem papel. Duração (`DURATION`) é um **tipo** de campo comum, não um papel.
 
-- **Configurar campos** (`custom-fields-list.tsx`, na aba **Campos** da pasta): lista única com dica por papel (`ROLE_HINT`), setas para reordenar (`PUT /folders/:id/custom-fields/order`), Renomear (`PATCH /custom-fields/:id/details`), Editar opções (comuns de seleção e PRIORITY; em PRIORITY não se adiciona nem remove, e toda opção precisa de nome) e **Tirar da pasta**.
+- **Configurar campos** (`custom-fields-list.tsx`, na aba **Campos** da pasta): lista única com dica por papel (`ROLE_HINT`), setas para reordenar (`PUT /folders/:id/custom-fields/order`), Renomear (`PATCH /custom-fields/:id/details`), Editar opções (comuns de seleção e PRIORITY; em PRIORITY não se adiciona nem remove, e toda opção precisa de nome), **Deixar só em um item** (só campos comuns; abaixo) e **Tirar da pasta**.
 - **Tirar/devolver:** tirar um campo com papel mostra antes os dependentes (visões salvas, gráficos, recorrências, automações e formulários) e exige confirmação; o campo vai para a seção "Campos tirados da pasta" (arquivados, sem `itemId`) com o botão Devolver. Campos com papel exigem os dependentes carregados, então o botão fica desabilitado sem conexão.
 - **Detalhe do item** (`item-fields-list.tsx`): a mesma lista, no painel e na página, na ordem da pasta. "Mais detalhes" guarda só a estrutura (não campos). Enquanto as definições faltam ou falham, `folderFieldRows` devolve linhas de fallback (`ROLE_FALLBACK_LABELS`) para os campos nativos não sumirem.
 - **Criação, cartão, tabela, filtros, subitens e cronograma** respeitam os papéis presentes (abaixo).
+
+## Campo só do item
+
+Campo com `itemId` preenchido vale só naquele item: nunca tem papel nem valor padrão, não aparece na aba Campos e não entra em item novo. Regras do backend na ADR 0026; decisões do front na [ADR 0009](../adr/0009-campo-so-do-item.md).
+
+- **No item** (`item-fields-list.tsx`): depois dos campos da pasta vêm os campos só do item (`itemFieldRows`: ativos, por posição, marcados com "Só deste item"). Quem pode editar itens da pasta (`canEditFolderItems`, papel diferente de `GUEST`) vê **+ Campo neste item** (`add-item-field-dialog.tsx`, que reusa `CustomFieldFormDialog`, sem valor padrão) e o menu do campo (`item-only-field-menu.tsx`): renomear e tirar (só confirmação, sem dependentes). Lista em `GET /items/:id/custom-fields`, criação em `POST /items/:id/custom-fields`.
+- **Levar para a pasta** (`promote-field-dialog.tsx`, menu do campo só do item, só para quem gerencia campos da pasta): `POST /custom-fields/:id/promote`. O campo vai para o fim da lista da pasta; os outros itens ficam com ele vazio, e quem tinha campo só do item de mesmo nome e tipo tem o valor fundido. 409 `CUSTOM_FIELD_PROMOTION_CONFLICT` (mesmo nome, outro tipo) mostra a lista por tipo ("Número — 2 itens") e pede "Levar mesmo assim" (`confirm: true`); 409 `CUSTOM_FIELD_NAME_TAKEN` pede renomear antes.
+- **Deixar só em um item** (`restrict-field-dialog.tsx`, aba Campos, só campos comuns da pasta, para quem gerencia campos): busca o item pelo título com `useWorkspaceSearchQuery` (`types: ["ITEM"]`, `folderId`; resultados de subpastas são descartados) e chama `POST /custom-fields/:id/restrict` com `{ itemId }`. Os outros itens que já tinham valor ganham uma cópia só deles; o valor padrão é descartado. O sucesso cita o item e `copies` ("Campo deixado só em “X”. 3 itens ganharam uma cópia."). 409 `CUSTOM_FIELD_IN_USE` mostra no diálogo as visões salvas que usam o campo (`fieldInUseSentence`); visões pessoais de outras pessoas vêm sem nome e só são contadas. Os demais erros viram toast (`getErrorMessage`).
+- **Mover item de pasta** leva os campos (feito no backend): campos só do item vão junto; valor de campo comum casa com campo de mesmo nome e tipo no destino ou vira campo só do item; papel que o destino não tem vira campo só do item; na volta, o campo só do item é fundido de novo no papel.
+- Promover e restringir invalidam os campos da pasta e a raiz de itens.
 
 ## Papel presente e ausente
 
@@ -33,7 +43,7 @@ Cada pasta tem uma **lista única de campos**, na ordem e com o nome que a pasta
 
 ## Cabeçalho de capacidade
 
-`X-TaskFlow-Capabilities: field-roles` é enviado **somente** em `GET /folders/:id/custom-fields` e `GET /items/:id/custom-field-values` (`FIELD_ROLES_HEADERS` em `custom-fields-service.ts`). Sem ele o backend devolve só os campos comuns, como antes. As demais chamadas não o enviam. As telas antigas que listam campos comuns usam `commonFields`/inline `role === null && itemId === null` (esta última mantém arquivados comuns).
+`X-TaskFlow-Capabilities: field-roles` é enviado em `GET /folders/:id/custom-fields`, `GET /items/:id/custom-field-values` e nas chamadas de campo só do item (listar e criar no item, promover, restringir) (`FIELD_ROLES_HEADERS` em `custom-fields-service.ts`). Sem ele o backend devolve só os campos comuns, como antes. As demais chamadas não o enviam. As telas antigas que listam campos comuns usam `commonFields`/inline `role === null && itemId === null` (esta última mantém arquivados comuns).
 
 ## Offline
 
@@ -44,7 +54,10 @@ Arquivar/devolver invalida toda a raiz de itens (`queryKeys.items.root()`), para
 ## Limitações conhecidas
 
 - Visibilidade em cartão e tabela = papel presente; não há flag por campo nesta fase.
-- Campos de item (`itemId` preenchido) são ignorados nesta fase.
+- Criar, promover e restringir campo só do item exigem conexão (REST direto; o sync não aceita `itemId`).
+- O conflito de promoção não traz nomes de itens: a lista agrupa por tipo, com contagem.
+- Para escolher o item em "Deixar só em um item" é preciso digitar ao menos 2 letras do título (busca do workspace).
+- Restringir é recusado enquanto alguma visão salva usa o campo; a pessoa precisa editar as visões antes (inclusive pedir a outra pessoa, no caso de visão pessoal dela).
 - Textos de dica por papel (`ROLE_HINT`) e "Campo tirado da pasta." e "Campo devolvido à pasta." são redação do implementador; revisar com produto.
 - O rótulo de STATUS fica "Status" em cabeçalho e filtro (fallback atual), não "Etapa".
 - Sem verificação visual no navegador nas tasks desta fase.
