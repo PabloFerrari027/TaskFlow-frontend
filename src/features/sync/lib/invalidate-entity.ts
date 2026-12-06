@@ -73,6 +73,14 @@ export function invalidateByEntityChange(
           ? queryKeys.customFields.all(folderId)
           : queryKeys.customFields.byFolderAll(),
       });
+      // Campos só do item: promover, restringir e mover mudam o dono de uma
+      // definição e criam cópias em outros itens, então todas as listas
+      // `own-custom-fields` (não a raiz `items` inteira) são renovadas.
+      invalidate(queryClient, {
+        predicate: (q) =>
+          q.queryKey[0] === queryKeys.items.root()[0] &&
+          q.queryKey[2] === queryKeys.items.ownFields("")[2],
+      });
       return;
     case "COMMENT":
       invalidate(queryClient, {
