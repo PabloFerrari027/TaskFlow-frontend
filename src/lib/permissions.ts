@@ -1,4 +1,5 @@
 import type { DashboardPageVisibility } from "@/types/dashboard-page";
+import type { FolderRole } from "@/types/folder";
 import type { WorkspaceRole } from "@/types/workspace";
 
 /**
@@ -15,6 +16,18 @@ export function canManageWorkspace(role: WorkspaceRole | null | undefined) {
 
 // Deleting a workspace requires OWNER specifically — ADMIN is not enough,
 // unlike every other "manage" action above.
+// Same order as the API's effective folder role: the workspace role wins;
+// without one, the folder membership counts. GUEST only reads. With neither
+// known (still loading, inherited membership), nothing is hidden — the API
+// still refuses.
+export function canEditFolderItems(
+  workspaceRole: WorkspaceRole | null | undefined,
+  folderRole: FolderRole | null | undefined
+) {
+  if (workspaceRole) return workspaceRole !== "GUEST";
+  return folderRole !== "GUEST";
+}
+
 export function canDeleteWorkspace(role: WorkspaceRole | null | undefined) {
   return role === "OWNER";
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { useFolderQuery } from "@/features/folders/hooks/use-folders";
+import { useFolderMembersQuery, useFolderQuery } from "@/features/folders/hooks/use-folders";
 import { useWorkspaceQuery } from "@/features/workspaces/hooks/use-workspaces";
 import { useAuth } from "@/lib/auth/auth-context";
-import { canManageWorkspace } from "@/lib/permissions";
+import { canEditFolderItems, canManageWorkspace } from "@/lib/permissions";
 import type { WorkspaceRole } from "@/types/workspace";
 
 /**
@@ -19,9 +19,16 @@ export function useFolderPermission(folderId: string) {
   const myRole = workspaceQuery.data?.members.find((m) => m.userId === userId)
     ?.role as WorkspaceRole | undefined;
 
+  // Só sem papel no espaço o papel na pasta importa (convidado só da pasta).
+  const needsFolderRole = workspaceQuery.isFetched && !myRole;
+  const membersQuery = useFolderMembersQuery(folderId, needsFolderRole);
+  const folderRole = membersQuery.data?.find((m) => m.userId === userId)?.role;
+
   return {
     folder: folderQuery.data,
     isLoading: folderQuery.isLoading || workspaceQuery.isLoading,
     canManage: canManageWorkspace(myRole),
+    /** Pode editar itens da pasta (não é GUEST); na dúvida, não esconde. */
+    canEdit: canEditFolderItems(myRole, folderRole),
   };
 }
