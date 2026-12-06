@@ -7,6 +7,7 @@ import {
   folderFieldRows,
   hasRole,
   ITEM_PRIORITY_LABEL,
+  itemFieldRows,
   priorityLabel,
   priorityOptions,
   promotionConflicts,
@@ -269,5 +270,29 @@ describe("fieldInUseViews", () => {
     assert.equal(fieldInUseViews(new Error("x")), null);
     assert.equal(fieldInUseViews(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts: [] })), null);
     assert.equal(fieldInUseViews(apiError("CUSTOM_FIELD_IN_USE", { savedViews: [{ id: 1 }] })), null);
+  });
+});
+
+describe("itemFieldRows", () => {
+  it("campos da pasta primeiro; depois os só do item, ativos e por posição, marcados", () => {
+    const folder = [def({ name: "Cliente", position: 1 })];
+    const own = [
+      def({ name: "B", itemId: "i1", position: 5 }),
+      def({ name: "Velho", itemId: "i1", position: 1, archived: true }),
+      def({ name: "A", itemId: "i1", position: 2 }),
+    ];
+    const rows = itemFieldRows(folder, own);
+    const labels = rows.map((r) => r.label);
+    assert.equal(labels[0], "Cliente");
+    assert.deepEqual(labels.slice(-2), ["A", "B"]);
+    assert.ok(!labels.includes("Velho"));
+    assert.ok(rows.slice(0, -2).every((r) => !r.itemOnly));
+    assert.ok(rows.slice(-2).every((r) => r.itemOnly === true && r.role === null));
+  });
+
+  it("ignora na lista própria um campo que já é da pasta", () => {
+    const shared = def({ name: "Cliente" });
+    const rows = itemFieldRows([shared], [shared]);
+    assert.equal(rows.filter((r) => r.key === shared.id).length, 1);
   });
 });

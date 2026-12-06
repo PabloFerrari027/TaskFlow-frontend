@@ -84,6 +84,8 @@ export interface FieldRow {
   role: FieldRole | null;
   label: string;
   definition?: CustomFieldDefinition;
+  /** Campo só deste item (fase 4). */
+  itemOnly?: boolean;
 }
 
 export const ROLE_FALLBACK_LABELS: [FieldRole, string][] = [
@@ -113,6 +115,23 @@ export function folderFieldRows(defs: CustomFieldDefinition[]): FieldRow[] {
   for (const [role, label] of ROLE_FALLBACK_LABELS) {
     if (!hasRole(defs, role) || roleField(defs, role)) continue;
     rows.push({ key: `role:${role}`, role, label });
+  }
+  return rows;
+}
+
+/**
+ * Lista do detalhe do item: as linhas da pasta e, depois, os campos ativos só
+ * deste item, por posição. Um campo que já veio na lista da pasta não repete.
+ */
+export function itemFieldRows(
+  folderDefs: CustomFieldDefinition[],
+  ownDefs: CustomFieldDefinition[]
+): FieldRow[] {
+  const rows = folderFieldRows(folderDefs);
+  const seen = new Set(rows.map((row) => row.key));
+  const own = sortFields(ownDefs.filter((def) => !def.archived && def.itemId != null && !seen.has(def.id)));
+  for (const definition of own) {
+    rows.push({ key: definition.id, role: null, label: definition.name, definition, itemOnly: true });
   }
   return rows;
 }
