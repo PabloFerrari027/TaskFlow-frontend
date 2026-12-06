@@ -57,6 +57,12 @@ export interface FieldDependents {
   }[];
 }
 
+/** Resposta de `POST /custom-fields/:id/restrict`: `copies` = itens que ganharam cópia. */
+export interface RestrictFieldResult {
+  definition: CustomFieldDefinition;
+  copies: number;
+}
+
 export interface CreateCustomFieldDefinitionRequest {
   name: string;
   type: CustomFieldType;

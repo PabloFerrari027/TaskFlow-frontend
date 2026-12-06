@@ -84,6 +84,8 @@ export interface FieldRow {
   role: FieldRole | null;
   label: string;
   definition?: CustomFieldDefinition;
+  /** Campo só deste item (fase 4). */
+  itemOnly?: boolean;
 }
 
 export const ROLE_FALLBACK_LABELS: [FieldRole, string][] = [
@@ -113,6 +115,23 @@ export function folderFieldRows(defs: CustomFieldDefinition[]): FieldRow[] {
   for (const [role, label] of ROLE_FALLBACK_LABELS) {
     if (!hasRole(defs, role) || roleField(defs, role)) continue;
     rows.push({ key: `role:${role}`, role, label });
+  }
+  return rows;
+}
+
+/**
+ * Lista do detalhe do item: as linhas da pasta e, depois, os campos ativos só
+ * deste item, por posição. Um campo que já veio na lista da pasta não repete.
+ */
+export function itemFieldRows(
+  folderDefs: CustomFieldDefinition[],
+  ownDefs: CustomFieldDefinition[]
+): FieldRow[] {
+  const rows = folderFieldRows(folderDefs);
+  const seen = new Set(rows.map((row) => row.key));
+  const own = sortFields(ownDefs.filter((def) => !def.archived && def.itemId != null && !seen.has(def.id)));
+  for (const definition of own) {
+    rows.push({ key: definition.id, role: null, label: definition.name, definition, itemOnly: true });
   }
   return rows;
 }
@@ -151,4 +170,107 @@ export function withoutAbsentRoleFilters<T extends RoleFilters>(
     next.dueTo = empty.dueTo;
   }
   return next;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+// Corpo de erro do back de um AxiosError, sem importar axios. O
+// DomainExceptionFilter espalha os detalhes no nível de cima
+// (`{ statusCode, code, message, ...details }`).
+function errorBody(error: unknown): Record<string, unknown> | null {
+  if (!isRecord(error)) return null;
+  const data = (error as { response?: { data?: unknown } }).response?.data;
+  return isRecord(data) ? data : null;
+}
+
+/** Um detalhe do erro: no nível de cima do corpo; aceita também dentro de `details`. */
+function errorDetail(body: Record<string, unknown>, key: string): unknown {
+  if (body[key] !== undefined) return body[key];
+  return isRecord(body.details) ? body.details[key] : undefined;
+}
+
+/** Conflitos do 409 CUSTOM_FIELD_PROMOTION_CONFLICT; qualquer outro erro: null. */
+export function promotionConflicts(
+  error: unknown
+): { definitionId: string; itemId: string; type: string }[] | null {
+  const body = errorBody(error);
+  if (body?.code !== "CUSTOM_FIELD_PROMOTION_CONFLICT") return null;
+  const list = errorDetail(body, "conflicts");
+  if (!Array.isArray(list)) return null;
+  const ok = list.every(
+    (c) =>
+      isRecord(c) &&
+      typeof c.definitionId === "string" &&
+      typeof c.itemId === "string" &&
+      typeof c.type === "string"
+  );
+  return ok ? list : null;
+}
+
+export interface FieldInUse {
+  savedViews: { id: string; name: string | null; restricted: boolean }[];
+  recurrences: { id: string; title: string }[];
+}
+
+/**
+ * Quem usa o campo, do 409 CUSTOM_FIELD_IN_USE: visões salvas (name null =
+ * visão pessoal de outra pessoa) e recorrências que o preenchem. Outro erro: null.
+ */
+export function fieldInUse(error: unknown): FieldInUse | null {
+  const body = errorBody(error);
+  if (body?.code !== "CUSTOM_FIELD_IN_USE") return null;
+  const savedViews = errorDetail(body, "savedViews");
+  const recurrences = errorDetail(body, "recurrences") ?? [];
+  if (!Array.isArray(savedViews) || !Array.isArray(recurrences)) return null;
+  const viewsOk = savedViews.every(
+    (v) =>
+      isRecord(v) &&
+      typeof v.id === "string" &&
+      (typeof v.name === "string" || v.name === null) &&
+      typeof v.restricted === "boolean"
+  );
+  const recurrencesOk = recurrences.every(
+    (r) => isRecord(r) && typeof r.id === "string" && typeof r.title === "string"
+  );
+  return viewsOk && recurrencesOk ? { savedViews, recurrences } : null;
+}
+
+/**
+ * Frase do 409 CUSTOM_FIELD_IN_USE: nomes das visões que a pessoa vê e, no fim,
+ * as visões pessoais de outras pessoas só contadas (o back não manda o nome);
+ * depois, as recorrências que preenchem o campo.
+ */
+export function fieldInUseSentence(inUse: {
+  savedViews: { name: string | null; restricted: boolean }[];
+  recurrences: { title: string }[];
+}): string {
+  const parts: string[] = [];
+  if (inUse.savedViews.length > 0) {
+    const names: string[] = [];
+    let hidden = 0;
+    for (const view of inUse.savedViews) {
+      if (view.restricted || view.name === null) hidden += 1;
+      else names.push(view.name);
+    }
+    if (hidden === 1) names.push("uma visão pessoal de outra pessoa");
+    else if (hidden > 1) names.push(`${hidden} visões pessoais de outras pessoas`);
+    parts.push(`Usado nas visões: ${names.join(", ")}. Tire o filtro dessas visões antes.`);
+  }
+  if (inUse.recurrences.length > 0) {
+    parts.push(`Usado nas recorrências: ${inUse.recurrences.map((r) => r.title).join(", ")}.`);
+  }
+  return parts.join(" ");
+}
+
+/** Toast de sucesso de "Deixar só em um item": cita o item e quantos ganharam cópia. */
+export function restrictedMessage(itemTitle: string, copies: number): string {
+  const rest =
+    copies === 0
+      ? "Nenhum outro item tinha valor."
+      : copies === 1
+        ? "1 item ganhou uma cópia."
+        : `${copies} itens ganharam uma cópia.`;
+  return `Campo deixado só em “${itemTitle}”. ${rest}`;
 }

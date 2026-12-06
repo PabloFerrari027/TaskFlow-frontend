@@ -4,6 +4,7 @@ import type {
   CreateCustomFieldDefinitionRequest,
   CustomFieldDefinition,
   FieldDependents,
+  RestrictFieldResult,
   SetItemCustomFieldValueRequest,
   ItemCustomFieldValue,
   UpdateCustomFieldDetailsRequest,
@@ -77,6 +78,44 @@ export const customFieldsService = {
   async unarchive(definitionId: string) {
     const { data } = await apiClient.patch<CustomFieldDefinition>(
       `/custom-fields/${definitionId}/unarchive`
+    );
+    return data;
+  },
+
+  // Campos só do item (fase 4): sem o cabeçalho o back devolve lista vazia.
+  async listItemFields(itemId: string) {
+    const { data } = await apiClient.get<{ data: CustomFieldDefinition[] }>(
+      `/items/${itemId}/custom-fields`,
+      { headers: FIELD_ROLES_HEADERS }
+    );
+    return data;
+  },
+
+  async createItemField(itemId: string, payload: CreateCustomFieldDefinitionRequest) {
+    const { data } = await apiClient.post<CustomFieldDefinition>(
+      `/items/${itemId}/custom-fields`,
+      payload,
+      { headers: FIELD_ROLES_HEADERS }
+    );
+    return data;
+  },
+
+  // 409 CUSTOM_FIELD_NAME_TAKEN / CUSTOM_FIELD_PROMOTION_CONFLICT (sem `confirm`).
+  async promoteField(definitionId: string, opts?: { confirm?: boolean }) {
+    const { data } = await apiClient.post<CustomFieldDefinition>(
+      `/custom-fields/${definitionId}/promote`,
+      opts?.confirm ? { confirm: true } : {},
+      { headers: FIELD_ROLES_HEADERS }
+    );
+    return data;
+  },
+
+  // 409 CUSTOM_FIELD_IN_USE quando uma visão salva usa o campo.
+  async restrictField(definitionId: string, itemId: string) {
+    const { data } = await apiClient.post<RestrictFieldResult>(
+      `/custom-fields/${definitionId}/restrict`,
+      { itemId },
+      { headers: FIELD_ROLES_HEADERS }
     );
     return data;
   },

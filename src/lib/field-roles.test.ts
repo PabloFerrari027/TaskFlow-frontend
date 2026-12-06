@@ -3,11 +3,16 @@ import { describe, it } from "node:test";
 import {
   activeFolderFields,
   commonFields,
+  fieldInUse,
+  restrictedMessage,
+  fieldInUseSentence,
   folderFieldRows,
   hasRole,
   ITEM_PRIORITY_LABEL,
+  itemFieldRows,
   priorityLabel,
   priorityOptions,
+  promotionConflicts,
   reorderIds,
   roleField,
   sortFields,
@@ -229,5 +234,166 @@ describe("roleLabel", () => {
   it("usa o nome da definição ou o rótulo padrão", () => {
     assert.equal(roleLabel(def({ role: "DUE_DATE", name: "Entrega" }), "DUE_DATE"), "Entrega");
     assert.equal(roleLabel(undefined, "DUE_DATE"), "Prazo");
+  });
+});
+
+// Formato real do back (DomainExceptionFilter): os detalhes vêm no nível de
+// cima do corpo, ao lado de `code` — `{ statusCode, code, message, ...details }`.
+function apiError(code: string, details: unknown, status = 409) {
+  const extra = typeof details === "object" && details !== null ? details : {};
+  return {
+    isAxiosError: true,
+    response: { status, data: { statusCode: status, code, message: "x", ...extra } },
+  };
+}
+
+function nestedApiError(code: string, details: unknown, status = 409) {
+  return { isAxiosError: true, response: { status, data: { code, message: "x", details } } };
+}
+
+describe("promotionConflicts", () => {
+  it("lê os conflitos do 409 CUSTOM_FIELD_PROMOTION_CONFLICT", () => {
+    const conflicts = [{ definitionId: "d1", itemId: "i1", type: "NUMBER" }];
+    assert.deepEqual(
+      promotionConflicts(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts })),
+      conflicts
+    );
+  });
+
+  it("outro erro, outro código ou corpo malformado: null", () => {
+    assert.equal(promotionConflicts(new Error("x")), null);
+    assert.equal(promotionConflicts(apiError("CUSTOM_FIELD_NAME_TAKEN", { definitionId: "d" })), null);
+    assert.equal(promotionConflicts(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts: "x" })), null);
+    assert.equal(promotionConflicts(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", undefined)), null);
+    assert.equal(promotionConflicts(null), null);
+  });
+
+  it("também aceita os detalhes aninhados em `details`", () => {
+    const conflicts = [{ definitionId: "d1", itemId: "i1", type: "NUMBER" }];
+    assert.deepEqual(
+      promotionConflicts(nestedApiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts })),
+      conflicts
+    );
+  });
+});
+
+describe("fieldInUse", () => {
+  const savedViews = [
+    { id: "v1", name: "Minha", restricted: false },
+    { id: "v2", name: null, restricted: true },
+  ];
+  const recurrences = [{ id: "r1", title: "Relatório semanal" }];
+
+  it("lê visões e recorrências do 409 CUSTOM_FIELD_IN_USE (nome da visão pode ser null)", () => {
+    assert.deepEqual(fieldInUse(apiError("CUSTOM_FIELD_IN_USE", { savedViews, recurrences })), {
+      savedViews,
+      recurrences,
+    });
+    assert.deepEqual(fieldInUse(nestedApiError("CUSTOM_FIELD_IN_USE", { savedViews, recurrences })), {
+      savedViews,
+      recurrences,
+    });
+  });
+
+  it("back sem `recurrences` (versão anterior): lista vazia", () => {
+    assert.deepEqual(fieldInUse(apiError("CUSTOM_FIELD_IN_USE", { savedViews })), {
+      savedViews,
+      recurrences: [],
+    });
+  });
+
+  it("outro erro ou corpo malformado: null", () => {
+    assert.equal(fieldInUse(new Error("x")), null);
+    assert.equal(fieldInUse(apiError("CUSTOM_FIELD_PROMOTION_CONFLICT", { conflicts: [] })), null);
+    assert.equal(fieldInUse(apiError("CUSTOM_FIELD_IN_USE", { savedViews: [{ id: 1 }] })), null);
+    assert.equal(
+      fieldInUse(apiError("CUSTOM_FIELD_IN_USE", { savedViews, recurrences: [{ id: "r1" }] })),
+      null
+    );
+  });
+});
+
+describe("fieldInUseSentence", () => {
+  const view = (name: string | null) => ({ id: name ?? "x", name, restricted: name === null });
+  const views = (...list: ReturnType<typeof view>[]) => ({ savedViews: list, recurrences: [] });
+
+  it("lista os nomes das visões", () => {
+    assert.equal(
+      fieldInUseSentence(views(view("A"), view("B"))),
+      "Usado nas visões: A, B. Tire o filtro dessas visões antes."
+    );
+  });
+
+  it("visão pessoal de outra pessoa entra sem nome, contada", () => {
+    assert.equal(
+      fieldInUseSentence(views(view("A"), view(null))),
+      "Usado nas visões: A, uma visão pessoal de outra pessoa. Tire o filtro dessas visões antes."
+    );
+    assert.equal(
+      fieldInUseSentence(views(view(null), view("A"), view(null))),
+      "Usado nas visões: A, 2 visões pessoais de outras pessoas. Tire o filtro dessas visões antes."
+    );
+  });
+
+  it("restrita conta como de outra pessoa mesmo com nome", () => {
+    assert.equal(
+      fieldInUseSentence({ savedViews: [{ name: "Oculta", restricted: true }], recurrences: [] }),
+      "Usado nas visões: uma visão pessoal de outra pessoa. Tire o filtro dessas visões antes."
+    );
+  });
+
+  it("recorrências entram depois das visões", () => {
+    assert.equal(
+      fieldInUseSentence({
+        savedViews: [view("A")],
+        recurrences: [{ title: "Relatório" }, { title: "Backup" }],
+      }),
+      "Usado nas visões: A. Tire o filtro dessas visões antes. Usado nas recorrências: Relatório, Backup."
+    );
+  });
+
+  it("só recorrências", () => {
+    assert.equal(
+      fieldInUseSentence({ savedViews: [], recurrences: [{ title: "Relatório" }] }),
+      "Usado nas recorrências: Relatório."
+    );
+  });
+});
+
+describe("itemFieldRows", () => {
+  it("campos da pasta primeiro; depois os só do item, ativos e por posição, marcados", () => {
+    const folder = [def({ name: "Cliente", position: 1 })];
+    const own = [
+      def({ name: "B", itemId: "i1", position: 5 }),
+      def({ name: "Velho", itemId: "i1", position: 1, archived: true }),
+      def({ name: "A", itemId: "i1", position: 2 }),
+    ];
+    const rows = itemFieldRows(folder, own);
+    const labels = rows.map((r) => r.label);
+    assert.equal(labels[0], "Cliente");
+    assert.deepEqual(labels.slice(-2), ["A", "B"]);
+    assert.ok(!labels.includes("Velho"));
+    assert.ok(rows.slice(0, -2).every((r) => !r.itemOnly));
+    assert.ok(rows.slice(-2).every((r) => r.itemOnly === true && r.role === null));
+  });
+
+  it("ignora na lista própria um campo que já é da pasta", () => {
+    const shared = def({ name: "Cliente" });
+    const rows = itemFieldRows([shared], [shared]);
+    assert.equal(rows.filter((r) => r.key === shared.id).length, 1);
+  });
+});
+
+describe("restrictedMessage", () => {
+  it("sem cópias: diz que nenhum outro item tinha valor", () => {
+    assert.equal(
+      restrictedMessage("Casa", 0),
+      "Campo deixado só em “Casa”. Nenhum outro item tinha valor."
+    );
+  });
+
+  it("com cópias: singular e plural", () => {
+    assert.equal(restrictedMessage("Casa", 1), "Campo deixado só em “Casa”. 1 item ganhou uma cópia.");
+    assert.equal(restrictedMessage("Casa", 3), "Campo deixado só em “Casa”. 3 itens ganharam uma cópia.");
   });
 });

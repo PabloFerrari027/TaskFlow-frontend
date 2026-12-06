@@ -36,6 +36,7 @@ import {
   type CreateCustomFieldFormValues,
 } from "@/features/custom-fields/schemas";
 import { useCreateCustomFieldMutation } from "@/features/custom-fields/hooks/use-custom-fields";
+import type { CreateCustomFieldDefinitionRequest } from "@/types/custom-field";
 import { OptionColorPicker } from "@/features/custom-fields/components/option-color-picker";
 import {
   buildOptionColors,
@@ -54,7 +55,35 @@ export function CreateCustomFieldDialog({
   onOpenChange,
 }: CreateCustomFieldDialogProps) {
   const createMutation = useCreateCustomFieldMutation(folderId);
+  return (
+    <CustomFieldFormDialog
+      title="Novo campo personalizado"
+      open={open}
+      onOpenChange={onOpenChange}
+      isPending={createMutation.isPending}
+      onSubmit={(payload, onDone) => createMutation.mutate(payload, { onSuccess: onDone })}
+    />
+  );
+}
 
+interface CustomFieldFormDialogProps {
+  title: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  isPending: boolean;
+  /** Recebe o campo pronto; `onDone` fecha e limpa o formulário após salvar. */
+  onSubmit: (payload: CreateCustomFieldDefinitionRequest, onDone: () => void) => void;
+}
+
+// Formulário de nome, tipo e opções (com cores), sem valor padrão — usado na
+// aba Campos e no "+ Campo neste item".
+export function CustomFieldFormDialog({
+  title,
+  open,
+  onOpenChange,
+  isPending,
+  onSubmit: submit,
+}: CustomFieldFormDialogProps) {
   const form = useForm<CreateCustomFieldFormValues>({
     resolver: zodResolver(createCustomFieldSchema),
     defaultValues: {
@@ -73,18 +102,16 @@ export function CreateCustomFieldDialog({
   const needsOptions = type === "SINGLE_SELECT" || type === "MULTI_SELECT";
 
   function onSubmit(values: CreateCustomFieldFormValues) {
-    createMutation.mutate(
+    submit(
       {
         name: values.name,
         type: values.type,
         options: needsOptions ? sanitizeOptions(values.options) : undefined,
         optionColors: needsOptions ? buildOptionColors(values.options ?? []) : undefined,
       },
-      {
-        onSuccess: () => {
-          form.reset();
-          onOpenChange(false);
-        },
+      () => {
+        form.reset();
+        onOpenChange(false);
       }
     );
   }
@@ -99,7 +126,7 @@ export function CreateCustomFieldDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Novo campo personalizado</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
         <Form {...form}>
@@ -201,7 +228,7 @@ export function CreateCustomFieldDialog({
             ) : null}
 
             <DialogFooter>
-              <Button type="submit" disabled={createMutation.isPending} loading={createMutation.isPending}>
+              <Button type="submit" disabled={isPending} loading={isPending}>
                 Criar campo
               </Button>
             </DialogFooter>

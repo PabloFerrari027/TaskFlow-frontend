@@ -79,6 +79,58 @@ function findCachedDefinition(
   return cached?.data.find((definition) => definition.id === definitionId);
 }
 
+// Campos só do item (fase 4): leitura e as ações de criar, promover e restringir.
+export function useItemOwnFieldsQuery(itemId: string) {
+  return useQuery({
+    queryKey: queryKeys.items.ownFields(itemId),
+    queryFn: () => customFieldsService.listItemFields(itemId),
+    select: (result) => result.data,
+  });
+}
+
+export function useCreateItemFieldMutation(itemId: string, folderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: CreateCustomFieldDefinitionRequest) =>
+      customFieldsService.createItemField(itemId, payload),
+    onSuccess: () => {
+      invalidateFolderFieldsAndItems(queryClient, folderId);
+      queryClient.invalidateQueries({ queryKey: queryKeys.items.ownFields(itemId) });
+      toast.success("Campo criado neste item.");
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+}
+
+// A raiz `items` já cobre a chave de campos só do item (queryKeys.items.ownFields).
+// Sem toast de erro: a tela trata CUSTOM_FIELD_PROMOTION_CONFLICT (pede `confirm`)
+// e CUSTOM_FIELD_NAME_TAKEN (pede renomear) com o próprio diálogo.
+export function usePromoteFieldMutation(folderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ definitionId, confirm }: { definitionId: string; confirm?: boolean }) =>
+      customFieldsService.promoteField(definitionId, { confirm }),
+    onSuccess: () => {
+      invalidateFolderFieldsAndItems(queryClient, folderId);
+      toast.success("Campo levado para a pasta.");
+    },
+  });
+}
+
+// Sem toasts: a tela lista as visões do 409 CUSTOM_FIELD_IN_USE e o sucesso
+// cita o item escolhido e quantas cópias foram criadas.
+export function useRestrictFieldMutation(folderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ definitionId, itemId }: { definitionId: string; itemId: string }) =>
+      customFieldsService.restrictField(definitionId, itemId),
+    onSuccess: () => invalidateFolderFieldsAndItems(queryClient, folderId),
+  });
+}
+
 // Offline updates only reach the server on the next sync pull, and
 // invalidateQueries' refetch stays paused (networkMode: "online") until
 // then — without this optimistic patch, an offline options change or
@@ -230,10 +282,18 @@ export function useRenameCustomFieldMutation(folderId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ definitionId, name }: { definitionId: string; name: string }) =>
-      customFieldsService.rename(definitionId, name),
-    onSuccess: () => {
+    mutationFn: ({
+      definitionId,
+      name,
+    }: {
+      definitionId: string;
+      name: string;
+      /** Campo só de um item: atualiza também a lista própria do item. */
+      itemId?: string | null;
+    }) => customFieldsService.rename(definitionId, name),
+    onSuccess: (_data, { itemId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.customFields.all(folderId) });
+      if (itemId) queryClient.invalidateQueries({ queryKey: queryKeys.items.ownFields(itemId) });
       toast.success("Campo renomeado.");
     },
     onError: (error) => toast.error(getErrorMessage(error)),

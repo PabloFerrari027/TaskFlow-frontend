@@ -36,7 +36,7 @@ export function RenameFieldDialog({
     event.preventDefault();
     if (!canSave) return;
     renameMutation.mutate(
-      { definitionId: definition.id, name: trimmed },
+      { definitionId: definition.id, name: trimmed, itemId: definition.itemId },
       { onSuccess: () => onOpenChange(false) }
     );
   }

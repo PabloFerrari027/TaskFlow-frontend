@@ -71,6 +71,13 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
     "Alguém que você mencionou não tem acesso à pasta. Remova a menção ou convide a pessoa primeiro.",
   CUSTOM_FIELD_NOT_FOUND: "Campo customizado não encontrado.",
   CUSTOM_FIELD_VALUE_INVALID: "Valor incompatível com o tipo deste campo.",
+  CUSTOM_FIELD_NAME_TAKEN: "Já existe um campo da pasta com esse nome. Renomeie antes.",
+  CUSTOM_FIELD_PROMOTION_CONFLICT:
+    "Há campos com o mesmo nome e tipo diferente em outros itens.",
+  CUSTOM_FIELD_IN_USE: "Alguma visão salva usa este campo. Edite as visões antes.",
+  CUSTOM_FIELD_NOT_ITEM_ONLY: "Este campo já é da pasta ou tem papel.",
+  CUSTOM_FIELD_NOT_FOLDER_FIELD: "Este campo já é só de um item.",
+  FIELD_ROLE_CANNOT_BE_RESTRICTED: "Campos com papel não podem ficar só em um item.",
   SYNC_VERSION_CONFLICT: "Este item foi alterado por outra pessoa. Atualize e tente novamente.",
   CLIENT_NOT_FOUND: "Cliente não encontrado.",
   CANNOT_MODIFY_OWN_ACCOUNT: "Você não pode realizar esta ação na própria conta.",

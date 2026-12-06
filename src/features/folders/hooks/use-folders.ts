@@ -224,11 +224,12 @@ export function useArchiveFolderMutation(folderId: string) {
   });
 }
 
-export function useFolderMembersQuery(folderId: string) {
+export function useFolderMembersQuery(folderId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.folders.members(folderId),
     queryFn: () => foldersService.listMembers(folderId, { limit: MAX_PAGE_SIZE }),
     select: (result) => result.data,
+    enabled,
   });
 }
 
