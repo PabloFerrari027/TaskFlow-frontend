@@ -120,7 +120,11 @@ export function ItemFieldsList({ folderId, item }: { folderId: string; item: Ite
         );
       case "START_DATE":
         return (
-          <ItemStartDateField item={item} maxDate={hasRole("DUE_DATE") ? item.dueDate : null} />
+          <ItemStartDateField
+            item={item}
+            maxDate={hasRole("DUE_DATE") ? item.dueDate : null}
+            label={row.label}
+          />
         );
       case "MILESTONE":
         return <ItemMilestoneField item={item} label={row.label} />;

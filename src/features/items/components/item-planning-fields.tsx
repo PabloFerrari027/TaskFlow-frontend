@@ -13,9 +13,11 @@ import type { Item } from "@/types/item";
 export function ItemStartDateField({
   item,
   maxDate,
+  label = "Início",
 }: {
   item: Pick<Item, "id" | "startDate">;
   maxDate?: string | null;
+  label?: string;
 }) {
   const updateMutation = useUpdateItemMutation(item.id);
   const maxStart = maxDate ? toDateInputValue(maxDate) : undefined;
@@ -24,6 +26,7 @@ export function ItemStartDateField({
     <div className="flex items-center gap-1">
       <Input
         type="date"
+        aria-label={label}
         value={toDateInputValue(item.startDate)}
         max={maxStart}
         disabled={updateMutation.isPending}
