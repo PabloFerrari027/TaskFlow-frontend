@@ -37,7 +37,7 @@ function item(id: string, partial: Partial<Item> = {}): Item {
 }
 
 describe("tableColumns", () => {
-  it("põe os campos comuns logo depois do título e os papéis depois, cada grupo na ordem da pasta", () => {
+  it("mantém as colunas na ordem dos campos da pasta, misturando comuns e papéis", () => {
     const rows = [
       row("etapa", "STATUS", "STATUS"),
       row("valor", null, "NUMBER"),
@@ -46,7 +46,7 @@ describe("tableColumns", () => {
     ];
     assert.deepEqual(
       tableColumns(rows).map((r) => r.key),
-      ["valor", "obs", "etapa", "prazo"]
+      ["etapa", "valor", "prazo", "obs"]
     );
   });
 });

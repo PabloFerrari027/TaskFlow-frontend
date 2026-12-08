@@ -15,13 +15,12 @@ export const OPEN_COLUMN_WIDTH = 48;
 export const STICKY_COLUMNS_WIDTH = SELECT_COLUMN_WIDTH + TITLE_COLUMN_MIN_WIDTH;
 
 /**
- * Os campos comuns da pasta vêm logo depois do título (são o que a pasta
- * registra); os papéis (etapa, prazo, responsável...) vêm depois. Cada grupo
- * mantém a ordem da aba "Campos". A ordem não depende dos valores, para uma
- * coluna não pular de lugar ao ser preenchida.
+ * As colunas são os campos ativos da pasta, na mesma ordem da aba "Campos"
+ * (decisão de 2026-12-08). A ordem não depende dos valores, para uma coluna
+ * não pular de lugar ao ser preenchida.
  */
 export function tableColumns(rows: FieldRow[]): FieldRow[] {
-  return [...rows.filter((row) => !row.role), ...rows.filter((row) => row.role)];
+  return rows;
 }
 
 /** Números, estimativa e pontos: à direita e com algarismos de largura fixa. */
