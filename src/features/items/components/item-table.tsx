@@ -369,7 +369,7 @@ export function ItemTable({
                   HEAD_CLASS,
                   "truncate",
                   isNumericColumn(row) && "text-right",
-                  emptyKeys.has(row.key) && "text-muted-foreground/50"
+                  emptyKeys.has(row.key) && "text-muted-foreground/70"
                 )}
               >
                 {row.label}

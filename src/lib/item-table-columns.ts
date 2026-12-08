@@ -77,7 +77,11 @@ export function tableMinWidth(rows: FieldRow[]): number {
   );
 }
 
-/** Colunas sem valor em nenhum dos itens mostrados (o cabeçalho fica apagado). */
+/**
+ * Colunas sem valor em nenhum dos itens mostrados (o cabeçalho fica apagado).
+ * Sem `values` (lote carregando ou com falha) os campos comuns não contam como
+ * vazios, para o cabeçalho não piscar de apagado para normal quando o lote chega.
+ */
 export function emptyColumnKeys(
   rows: FieldRow[],
   items: Item[],
@@ -86,6 +90,7 @@ export function emptyColumnKeys(
   const empty = new Set<string>();
   if (items.length === 0) return empty;
   for (const row of rows) {
+    if (!row.role && !values) continue;
     const allEmpty = items.every((item) =>
       isEmptyFieldValue(row.role ? roleValue(item, row.role) : values?.get(item.id)?.get(row.key))
     );

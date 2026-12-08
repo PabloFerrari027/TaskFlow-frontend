@@ -64,7 +64,12 @@ export function useFolderItemsFieldValuesQuery(folderId: string, itemIds: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dataKey]
   );
-  return { byItem, isError: results.some((result) => result.isError) };
+  return {
+    byItem,
+    isError: results.some((result) => result.isError),
+    // Todos os pedaços já trouxeram dados (sem ids não há o que esperar).
+    isLoaded: results.every((result) => result.data !== undefined),
+  };
 }
 
 export function useCreateCustomFieldMutation(folderId: string) {

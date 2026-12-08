@@ -80,6 +80,10 @@ describe("emptyColumnKeys", () => {
     const values = new Map([["2", new Map<string, unknown>([["valor", 0]])]]);
     assert.deepEqual([...emptyColumnKeys(rows, items, values)].sort(), ["obs", "resp"]);
   });
+  it("sem os valores (carregando ou falhou) não marca as colunas comuns, só os papéis", () => {
+    const rows = [row("valor", null, "NUMBER"), row("resp", "ASSIGNEE", "PEOPLE")];
+    assert.deepEqual([...emptyColumnKeys(rows, [item("1")], undefined)], ["resp"]);
+  });
   it("sem itens nenhuma coluna é marcada", () => {
     assert.equal(emptyColumnKeys([row("a")], [], undefined).size, 0);
   });

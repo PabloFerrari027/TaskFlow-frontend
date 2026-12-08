@@ -532,7 +532,9 @@ export function SectionColumn({
                 items={items}
                 canManage={canManage}
                 rows={rows}
-                values={fieldValues.byItem}
+                // Until the batch arrives the table doesn't treat common
+                // columns as empty (no dimmed-header flash).
+                values={fieldValues.isLoaded ? fieldValues.byItem : undefined}
                 emptyMessage={emptyMessage}
                 // On the board the column is always wide enough for the table
                 // and the board scrolls; the dedicated page has no such guarantee.
