@@ -75,14 +75,6 @@ export function CustomFieldsList({
 
   return (
     <div className="space-y-4">
-      <RoleGate allowed={canManage}>
-        <div className="flex justify-end">
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus /> Novo campo
-          </Button>
-        </div>
-      </RoleGate>
-
       {fieldsQuery.isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -197,6 +189,15 @@ export function CustomFieldsList({
               ) : null}
             </Card>
           ))}
+          <RoleGate allowed={canManage}>
+            <Button
+              variant="outline"
+              className="h-12 w-full border-dashed border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus /> Novo campo
+            </Button>
+          </RoleGate>
         </div>
       )}
 

@@ -204,9 +204,8 @@ export function ItemFieldsList({ folderId, item }: { folderId: string; item: Ite
       {canEdit ? (
         <>
           <Button
-            size="sm"
-            variant="ghost"
-            className="mt-1 text-muted-foreground"
+            variant="outline"
+            className="mt-3 w-full border-dashed border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
             onClick={() => setAddOpen(true)}
           >
             <Plus /> Campo neste item
