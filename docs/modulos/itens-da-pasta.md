@@ -49,4 +49,4 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 - `config.columns` das visões salvas continua **ignorado** (`src/features/items/lib/saved-view-mapping.ts` não aplica): a ordem e os campos da pasta mandam.
 - Edição no lugar só de 4 colunas; o resto só pelo item aberto.
 - O teto de 6 campos no cartão vale para os preenchidos; quem controla quais aparecem primeiro é a ordem da aba Campos.
-- Sem teste automatizado de componente (o repositório só testa `.ts` puro); conferido no navegador em 2026-12-08 para o layout anterior (ficha, grade de cartões, Linhas com rolagem do quadro e título fixo, atualização do cartão ao gravar valor no item aberto, tema escuro); a mudança das Linhas para a ordem da aba Campos e o item sem dobra ainda não foram reconferidos visualmente.
+- Sem teste automatizado de componente (o repositório só testa `.ts` puro); conferido no navegador em 2026-12-08 (ficha, grade de cartões, Linhas na ordem da aba Campos com rolagem do quadro e título fixo, aba Campos sem descrições, item aberto sem a dobra "Mais detalhes", atualização do cartão ao gravar valor no item aberto, tema escuro); tema claro não conferido.
