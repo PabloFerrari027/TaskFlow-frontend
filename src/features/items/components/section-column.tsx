@@ -417,7 +417,8 @@ export function SectionColumn({
                 // In the header's left padding, so the hidden grip doesn't
                 // push the column name away from the cards' left edge.
                 className={cn(
-                  "absolute top-1/2 left-0.5 -translate-y-1/2 cursor-grab text-muted-foreground active:cursor-grabbing",
+                  // p-1 widens the hit area to 20px; the icon stays 12px.
+                  "absolute top-1/2 -left-0.5 -translate-y-1/2 cursor-grab p-1 text-muted-foreground active:cursor-grabbing",
                   revealOnHover
                 )}
               >
