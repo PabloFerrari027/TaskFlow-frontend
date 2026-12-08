@@ -32,7 +32,8 @@ import { SectionFormDialog } from "@/features/sections/components/section-form-d
 import { SectionActionsBar } from "@/features/sections/components/section-actions-bar";
 import { MoveSectionDialog } from "@/features/sections/components/move-section-dialog";
 import { ItemCardItem } from "@/features/items/components/item-card-item";
-import { ItemTable, tableMinWidth } from "@/features/items/components/item-table";
+import { ItemTable } from "@/features/items/components/item-table";
+import { tableMinWidth } from "@/lib/item-table-columns";
 import type { ItemViewMode } from "@/features/items/hooks/use-item-view-mode";
 import {
   applyItemFilters,
@@ -122,7 +123,7 @@ export function SectionColumn({
   const columnRef = React.useRef<HTMLDivElement>(null);
   // A width saved under another view mode may be below this mode's minimum.
   const minColumnWidth =
-    viewMode === "table" ? tableMinWidth(rows.length) + COLUMN_CHROME_WIDTH : CARD_MIN_COLUMN_WIDTH;
+    viewMode === "table" ? tableMinWidth(rows) + COLUMN_CHROME_WIDTH : CARD_MIN_COLUMN_WIDTH;
   const effectiveWidth = width ? Math.max(width, minColumnWidth) : null;
 
   const childSections = React.useMemo(

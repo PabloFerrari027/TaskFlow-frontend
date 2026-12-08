@@ -18,11 +18,14 @@ export function AssigneeSelect({
   value,
   onChange,
   triggerClassName,
+  hideEmptyLabel = false,
 }: {
   folderId: string;
   value: string | undefined;
   onChange: (value: string | undefined) => void;
   triggerClassName?: string;
+  /** Sem responsável, o gatilho fica vazio em vez de mostrar "Sem responsável" (células da tabela). */
+  hideEmptyLabel?: boolean;
 }) {
   const { userId: currentUserId } = useAuth();
   const { userIds } = useAssignableMembers(folderId);
@@ -33,7 +36,7 @@ export function AssigneeSelect({
       onValueChange={(next) => onChange(next === UNASSIGNED_VALUE ? undefined : next)}
     >
       <SelectTrigger className={cn("w-full", triggerClassName)}>
-        <SelectValue />
+        <SelectValue>{hideEmptyLabel && !value ? null : undefined}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={UNASSIGNED_VALUE}>Sem responsável</SelectItem>
