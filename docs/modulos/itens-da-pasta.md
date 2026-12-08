@@ -40,4 +40,4 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 - `config.columns` das visões salvas continua **ignorado** (`src/features/items/lib/saved-view-mapping.ts` não aplica): a ordem e os campos da pasta mandam.
 - Edição no lugar só de 4 colunas; o resto só pelo item aberto.
 - O teto de 6 campos no cartão vale para os preenchidos; quem controla quais aparecem primeiro é a ordem da aba Campos.
-- Sem verificação visual registrada em teste automatizado; a tabela com 9+ colunas rola na horizontal.
+- Sem teste automatizado de componente (o repositório só testa `.ts` puro); conferido no navegador em 2026-12-08: ficha, Linhas com rolagem do quadro e atualização do cartão ao gravar valor no item aberto.
