@@ -372,8 +372,8 @@ export function SectionColumn({
     >
       <div
         className={cn(
-          "group/header flex items-center justify-between gap-2",
-          isNested ? "px-1 py-1" : "px-3 py-2",
+          "group/header relative flex items-center justify-between gap-2",
+          isNested ? "px-1 py-1" : "px-3.5 py-2",
           !isNested && "border-b border-border/60"
         )}
       >
@@ -414,18 +414,19 @@ export function SectionColumn({
                   setLiftedDragImage(e, columnRef.current);
                 }}
                 title="Arraste para reordenar a coluna"
+                // In the header's left padding, so the hidden grip doesn't
+                // push the column name away from the cards' left edge.
                 className={cn(
-                  "shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing",
+                  "absolute top-1/2 left-0.5 -translate-y-1/2 cursor-grab text-muted-foreground active:cursor-grabbing",
                   revealOnHover
                 )}
               >
-                <GripVertical className="size-4" />
+                <GripVertical className="size-3" />
               </span>
             </RoleGate>
           )}
           {!isNested ? (
             <>
-              {selectAllCheckbox}
               <span className="truncate text-sm font-semibold text-foreground">
                 {section.name}
               </span>
@@ -435,7 +436,10 @@ export function SectionColumn({
             </>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center gap-1">
+          {/* Board column: "select all" sits with the other hover controls on
+              the right, so the name starts flush with the cards. */}
+          {!isNested && selectAllCheckbox ? <span className="mr-1 flex">{selectAllCheckbox}</span> : null}
           {!isNested && expandHref && expanded ? (
             <Button variant="ghost" size="xs" asChild>
               <Link href={expandHref}>
@@ -497,13 +501,16 @@ export function SectionColumn({
             </p>
           ) : null}
 
-          {/* Expanded, the column is wide: lay items out in a grid instead of one long stack. */}
+          {/* Cards flow into as many ~17rem tracks as the column fits: one per
+              row in a narrow board column, a grid when it is wide (single
+              column, dedicated page) instead of full-width cards with an
+              empty right half. */}
           <div
             className={cn(
               "flex-1",
               isNested ? "px-1 py-1" : "p-2",
-              expanded && viewMode === "card"
-                ? "grid content-start gap-2 sm:grid-cols-2 xl:grid-cols-3"
+              viewMode === "card"
+                ? "grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] content-start gap-2"
                 : "space-y-2",
               hideItemList && "hidden"
             )}
