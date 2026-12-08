@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
+import {
+  useFolderFieldRoles,
+  useFolderItemsFieldValuesQuery,
+} from "@/features/custom-fields/hooks/use-custom-fields";
+import { folderFieldRows } from "@/lib/field-roles";
 import { toast } from "sonner";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, GripVertical, ListChecks, Maximize2, Plus } from "lucide-react";
@@ -29,6 +33,7 @@ import { SectionActionsBar } from "@/features/sections/components/section-action
 import { MoveSectionDialog } from "@/features/sections/components/move-section-dialog";
 import { ItemCardItem } from "@/features/items/components/item-card-item";
 import { ItemTable } from "@/features/items/components/item-table";
+import { tableMinWidth } from "@/lib/item-table-columns";
 import type { ItemViewMode } from "@/features/items/hooks/use-item-view-mode";
 import {
   applyItemFilters,
@@ -40,14 +45,13 @@ import { setLiftedDragImage, ITEM_DRAG_MIME, SECTION_DRAG_MIME } from "@/lib/dnd
 import { cn } from "@/lib/utils";
 import type { Section } from "@/types/section";
 
-// Must stay >= the auto-layout minimums below (`min-w-80`/`min-w-230`) — a
-// manually resized column skips those Tailwind classes entirely (see the
-// className logic below), so if this floor were lower than what a view
-// actually needs, dragging a column narrow would clip its own content.
-// The table floor is the item table's `min-w-4xl` (896px) plus the column's
-// borders and padding: columns are wide enough that the table never scrolls
-// inside them, and the board's own scrollbar is the only horizontal one.
-const MIN_COLUMN_WIDTH: Record<ItemViewMode, number> = { card: 320, table: 920 };
+// Must stay >= what each view needs — a manually resized column skips the
+// auto-layout minimums, so a floor below the content would clip it. The table
+// floor is the item table's own minimum width (it grows with the folder's
+// fields) plus the column's borders and padding: columns are wide enough that
+// the table never scrolls inside them, and the board's scrollbar is the only one.
+const CARD_MIN_COLUMN_WIDTH = 320;
+const COLUMN_CHROME_WIDTH = 24;
 
 // Each section's root element carries `data-section-drop`. Nested sections
 // render inside their parent's DOM, so drag events bubble to the parent too —
@@ -100,9 +104,8 @@ export function SectionColumn({
   const isNested = variant === "nested";
   const [page, setPage] = React.useState(1);
   const itemsQuery = useItemsBySectionQuery(section.id, page);
-  const { hasRole, roleField } = useFolderFieldRoles(folderId);
-  const priorityField = roleField("PRIORITY");
-  const milestoneField = roleField("MILESTONE");
+  const { fields } = useFolderFieldRoles(folderId);
+  const rows = React.useMemo(() => folderFieldRows(fields), [fields]);
   const deleteMutation = useDeleteSectionMutation(folderId);
   const moveMutation = useUpdateSectionMutation(folderId);
   const moveItemMutation = useMoveItemToSectionMutation();
@@ -119,7 +122,9 @@ export function SectionColumn({
   const [width, setWidth] = useSectionColumnWidth(section.id);
   const columnRef = React.useRef<HTMLDivElement>(null);
   // A width saved under another view mode may be below this mode's minimum.
-  const effectiveWidth = width ? Math.max(width, MIN_COLUMN_WIDTH[viewMode]) : null;
+  const minColumnWidth =
+    viewMode === "table" ? tableMinWidth(rows) + COLUMN_CHROME_WIDTH : CARD_MIN_COLUMN_WIDTH;
+  const effectiveWidth = width ? Math.max(width, minColumnWidth) : null;
 
   const childSections = React.useMemo(
     () => allSections.filter((candidate) => candidate.parentId === section.id),
@@ -132,6 +137,10 @@ export function SectionColumn({
 
   const loadedItems = React.useMemo(() => itemsQuery.data?.data ?? [], [itemsQuery.data]);
   const items = React.useMemo(() => applyItemFilters(loadedItems, filters), [loadedItems, filters]);
+  // Ids dos itens carregados (sem os filtros), para os valores não piscarem ao filtrar.
+  const itemIds = React.useMemo(() => loadedItems.map((item) => item.id), [loadedItems]);
+  // Uma busca por coluna com os valores dos campos comuns dos itens que ela carregou.
+  const fieldValues = useFolderItemsFieldValuesQuery(folderId, itemIds);
   const isFiltering = countActiveFilters(filters) > 0;
   const hiddenByFilters = loadedItems.length - items.length;
   const emptyMessage = isFiltering && loadedItems.length > 0
@@ -258,7 +267,7 @@ export function SectionColumn({
   function handleResizeStart(e: React.PointerEvent<HTMLDivElement>) {
     e.preventDefault();
     const handle = e.currentTarget;
-    const minWidth = MIN_COLUMN_WIDTH[viewMode];
+    const minWidth = minColumnWidth;
     const startX = e.clientX;
     const startWidth = columnRef.current?.getBoundingClientRect().width ?? minWidth;
     // An auto-sized (`flex-1`) column fills the board, so its starting width
@@ -334,7 +343,13 @@ export function SectionColumn({
       onDragLeave={handleColumnDragLeave}
       onDrop={handleColumnDrop}
       style={
-        !isNested && !expanded && effectiveWidth ? { flex: `0 0 ${effectiveWidth}px` } : undefined
+        !isNested && !expanded
+          ? effectiveWidth
+            ? { flex: `0 0 ${effectiveWidth}px` }
+            : viewMode === "table"
+              ? { minWidth: minColumnWidth }
+              : undefined
+          : undefined
       }
       className={cn(
         "relative flex flex-col transition-colors",
@@ -348,7 +363,7 @@ export function SectionColumn({
             : effectiveWidth
               ? "shrink-0"
               : viewMode === "table"
-                ? "flex-1 min-w-230"
+                ? "flex-1"
                 : "flex-1 min-w-80"),
         isDropTarget && (isNested ? "bg-primary/5 ring-1 ring-primary/50" : "border-primary bg-primary/5"),
         sectionDrop.dropEdge === "left" && "shadow-[inset_2px_0_0_0_var(--primary)]",
@@ -357,8 +372,8 @@ export function SectionColumn({
     >
       <div
         className={cn(
-          "group/header flex items-center justify-between gap-2",
-          isNested ? "px-1 py-1" : "px-3 py-2",
+          "group/header relative flex items-center justify-between gap-2",
+          isNested ? "px-1 py-1" : "px-3.5 py-2",
           !isNested && "border-b border-border/60"
         )}
       >
@@ -399,18 +414,20 @@ export function SectionColumn({
                   setLiftedDragImage(e, columnRef.current);
                 }}
                 title="Arraste para reordenar a coluna"
+                // In the header's left padding, so the hidden grip doesn't
+                // push the column name away from the cards' left edge.
                 className={cn(
-                  "shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing",
+                  // p-1 widens the hit area to 20px; the icon stays 12px.
+                  "absolute top-1/2 -left-0.5 -translate-y-1/2 cursor-grab p-1 text-muted-foreground active:cursor-grabbing",
                   revealOnHover
                 )}
               >
-                <GripVertical className="size-4" />
+                <GripVertical className="size-3" />
               </span>
             </RoleGate>
           )}
           {!isNested ? (
             <>
-              {selectAllCheckbox}
               <span className="truncate text-sm font-semibold text-foreground">
                 {section.name}
               </span>
@@ -420,7 +437,10 @@ export function SectionColumn({
             </>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center gap-1">
+          {/* Board column: "select all" sits with the other hover controls on
+              the right, so the name starts flush with the cards. */}
+          {!isNested && selectAllCheckbox ? <span className="mr-1 flex">{selectAllCheckbox}</span> : null}
           {!isNested && expandHref && expanded ? (
             <Button variant="ghost" size="xs" asChild>
               <Link href={expandHref}>
@@ -482,13 +502,16 @@ export function SectionColumn({
             </p>
           ) : null}
 
-          {/* Expanded, the column is wide: lay items out in a grid instead of one long stack. */}
+          {/* Cards flow into as many ~17rem tracks as the column fits: one per
+              row in a narrow board column, a grid when it is wide (single
+              column, dedicated page) instead of full-width cards with an
+              empty right half. */}
           <div
             className={cn(
               "flex-1",
               isNested ? "px-1 py-1" : "p-2",
-              expanded && viewMode === "card"
-                ? "grid content-start gap-2 sm:grid-cols-2 xl:grid-cols-3"
+              viewMode === "card"
+                ? "grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] content-start gap-2"
                 : "space-y-2",
               hideItemList && "hidden"
             )}
@@ -509,6 +532,10 @@ export function SectionColumn({
                 sectionId={section.id}
                 items={items}
                 canManage={canManage}
+                rows={rows}
+                // Until the batch arrives the table doesn't treat common
+                // columns as empty (no dimmed-header flash).
+                values={fieldValues.isLoaded ? fieldValues.byItem : undefined}
                 emptyMessage={emptyMessage}
                 // On the board the column is always wide enough for the table
                 // and the board scrolls; the dedicated page has no such guarantee.
@@ -535,9 +562,8 @@ export function SectionColumn({
                   key={item.id}
                   item={item}
                   onReorder={handleReorder}
-                  hasRole={hasRole}
-                  priorityField={priorityField}
-                  milestoneField={milestoneField}
+                  rows={rows}
+                  values={fieldValues.byItem.get(item.id)}
                 />
               ))
             )}

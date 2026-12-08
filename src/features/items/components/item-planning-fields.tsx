@@ -13,42 +13,40 @@ import type { Item } from "@/types/item";
 export function ItemStartDateField({
   item,
   maxDate,
+  label = "Início",
 }: {
   item: Pick<Item, "id" | "startDate">;
   maxDate?: string | null;
+  label?: string;
 }) {
   const updateMutation = useUpdateItemMutation(item.id);
   const maxStart = maxDate ? toDateInputValue(maxDate) : undefined;
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1">
-        <Input
-          type="date"
-          value={toDateInputValue(item.startDate)}
-          max={maxStart}
+    <div className="flex items-center gap-1">
+      <Input
+        type="date"
+        aria-label={label}
+        value={toDateInputValue(item.startDate)}
+        max={maxStart}
+        disabled={updateMutation.isPending}
+        onChange={(e) => {
+          if (!e.target.value) return;
+          updateMutation.mutate({ startDate: fromDateInputValue(e.target.value) });
+        }}
+      />
+      {item.startDate ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Tirar a data de início"
+          title="Tirar a data de início"
           disabled={updateMutation.isPending}
-          onChange={(e) => {
-            if (!e.target.value) return;
-            updateMutation.mutate({ startDate: fromDateInputValue(e.target.value) });
-          }}
-        />
-        {item.startDate ? (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Tirar a data de início"
-            title="Tirar a data de início"
-            disabled={updateMutation.isPending}
-            onClick={() => updateMutation.mutate({ startDate: null })}
-          >
-            <X />
-          </Button>
-        ) : null}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Opcional. Com início e prazo, o item aparece como uma barra no Cronograma.
-      </p>
+          onClick={() => updateMutation.mutate({ startDate: null })}
+        >
+          <X />
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -64,17 +62,14 @@ export function ItemMilestoneField({
   const updateMutation = useUpdateItemMutation(item.id);
 
   return (
-    <label className="flex items-center justify-between gap-3">
-      <span className="text-xs text-muted-foreground">
-        Um ponto importante, como uma entrega ou aprovação — não um período de trabalho.
-      </span>
+    <div className="flex items-center">
       <Switch
         checked={item.isMilestone}
         disabled={updateMutation.isPending}
         onCheckedChange={(isMilestone) => updateMutation.mutate({ isMilestone })}
         aria-label={label}
       />
-    </label>
+    </div>
   );
 }
 
@@ -154,20 +149,15 @@ export function ItemStoryPointsField({
   }
 
   return (
-    <div className="space-y-1.5">
-      <Input
-        type="text"
-        inputMode="decimal"
-        className="w-24"
-        placeholder="—"
-        aria-label={label}
-        value={points}
-        onChange={(e) => setPoints(e.target.value)}
-        onBlur={savePoints}
-      />
-      <p className="text-xs text-muted-foreground">
-        Opcional — para equipes que medem o tamanho dos itens em pontos.
-      </p>
-    </div>
+    <Input
+      type="text"
+      inputMode="decimal"
+      className="w-24"
+      placeholder="—"
+      aria-label={label}
+      value={points}
+      onChange={(e) => setPoints(e.target.value)}
+      onBlur={savePoints}
+    />
   );
 }

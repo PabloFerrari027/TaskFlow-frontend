@@ -311,7 +311,7 @@ export const TOUR_STEPS: TourStep[] = [
     details: [
       "Etapa diz em que pé está: A fazer, Em andamento ou Concluída.",
       "Para tirar o prazo, use o X ao lado da data. Para tirar a prioridade, escolha “Sem prioridade”.",
-      "Em “Mais detalhes” ficam a coluna, quem acompanha, início, tempo estimado e os campos extras da pasta.",
+      "Logo abaixo ficam a coluna, as dependências, as aprovações, o tempo e quem criou o item.",
     ],
   },
   {

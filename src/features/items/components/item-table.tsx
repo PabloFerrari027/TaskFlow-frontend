@@ -15,8 +15,16 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ItemPriorityBadge } from "@/components/shared/status-badge";
-import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
-import { priorityLabel, priorityOptions, roleLabel } from "@/lib/field-roles";
+import { priorityLabel, priorityOptions, type FieldRow } from "@/lib/field-roles";
+import { isEmptyFieldValue, roleValue, type CardField, type FieldValuesByItem } from "@/lib/item-card-fields";
+import {
+  columnWidth,
+  emptyColumnKeys,
+  isNumericColumn,
+  tableColumns,
+  tableMinWidth,
+} from "@/lib/item-table-columns";
+import { ItemFieldValue } from "@/features/items/components/item-field-value";
 import type { CustomFieldDefinition } from "@/types/custom-field";
 import { ItemStatusSelect } from "@/features/items/components/item-status-select";
 import { AssigneeSelect } from "@/features/items/components/assignee-select";
@@ -32,10 +40,19 @@ import { dueDateFromDay, toDateInputValue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Item, ItemPriority } from "@/types/item";
 
-// Cells look like plain table text until hovered or focused, like a spreadsheet.
+// Cells look like plain table text until hovered or focused, like a spreadsheet:
+// the select's chevron only shows on the row's hover/focus (always on touch).
 const CELL_TRIGGER_CLASS =
-  "w-full border-transparent bg-transparent shadow-none hover:border-input dark:bg-transparent dark:hover:bg-input/30";
-const CELL_CLASS = "border-r border-border/60 p-0.5! last:border-r-0";
+  "w-full border-transparent bg-transparent shadow-none hover:border-input dark:bg-transparent dark:hover:bg-input/30 [&>svg:last-child]:opacity-0 group-hover/row:[&>svg:last-child]:opacity-100 focus-visible:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100 [@media(hover:none)]:[&>svg:last-child]:opacity-100";
+// Fixed row height: every cell is 40px whatever it holds (chip, avatar, text).
+const CELL_CLASS = "h-10 border-r border-border/60 p-0.5! last:border-r-0";
+// Selection and title stay put while the board scrolls sideways; they need an
+// opaque background that follows the row's hover/selected tint. In a
+// collapsed-border table a sticky cell's own border scrolls away with the
+// grid, so the last sticky column draws its right edge as an inset shadow.
+const STICKY_EDGE_CLASS = "shadow-[inset_-1px_0_0_var(--border)]";
+const STICKY_CELL_CLASS =
+  "sticky z-10 bg-background group-hover/row:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted";
 
 function StatusCell({ item }: { item: Item }) {
   return (
@@ -55,7 +72,8 @@ function PriorityCell({ item, field }: { item: Item; field?: CustomFieldDefiniti
       onValueChange={(next) => mutation.mutate({ priority: next as ItemPriority })}
     >
       <SelectTrigger aria-label="Prioridade do item" className={CELL_TRIGGER_CLASS}>
-        <SelectValue placeholder="Sem prioridade">
+        {/* Empty stays empty (no "Sem prioridade"): the chevron shows it's editable. */}
+        <SelectValue placeholder="">
           {item.priority ? (
             <ItemPriorityBadge priority={item.priority} label={priorityLabel(field, item.priority)} />
           ) : null}
@@ -84,6 +102,8 @@ function AssigneeCell({ folderId, item }: { folderId: string; item: Item }) {
       <AssigneeSelect
         folderId={folderId}
         value={item.assigneeId ?? undefined}
+        hideEmptyLabel
+        ariaLabel="Responsável do item"
         triggerClassName={CELL_TRIGGER_CLASS}
         onChange={(next) => {
           if (next === (item.assigneeId ?? undefined)) return;
@@ -102,6 +122,7 @@ function DueDateCell({ item }: { item: Item }) {
   const mutation = useUpdateItemMutation(item.id, { silent: true });
   const [draft, setDraft] = React.useState<string | null>(null);
   const serverValue = toDateInputValue(item.dueDate);
+  const value = draft ?? serverValue;
 
   function commit() {
     if (draft && draft !== serverValue) {
@@ -114,7 +135,8 @@ function DueDateCell({ item }: { item: Item }) {
     <Input
       type="date"
       aria-label="Prazo do item"
-      value={draft ?? serverValue}
+      value={value}
+      data-empty={value ? undefined : ""}
       disabled={mutation.isPending}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -122,36 +144,69 @@ function DueDateCell({ item }: { item: Item }) {
         if (e.key === "Enter") e.currentTarget.blur();
         if (e.key === "Escape") setDraft(null);
       }}
-      className="h-8 border-transparent bg-transparent px-2 shadow-none hover:border-input focus-visible:border-ring dark:bg-transparent"
+      // Empty and unfocused it shows nothing — no "dd/mm/aaaa" in every row —
+      // and the calendar icon only shows on the row's hover/focus.
+      className="h-8 border-transparent bg-transparent px-2.5 tabular-nums shadow-none hover:border-input focus-visible:border-ring dark:bg-transparent data-empty:not-focus:text-transparent [&::-webkit-calendar-picker-indicator]:opacity-0 group-hover/row:[&::-webkit-calendar-picker-indicator]:opacity-60 focus:[&::-webkit-calendar-picker-indicator]:opacity-60 [@media(hover:none)]:[&::-webkit-calendar-picker-indicator]:opacity-60"
     />
   );
 }
 
-interface VisibleColumns {
-  status: boolean;
-  priority: boolean;
-  assignee: boolean;
-  dueDate: boolean;
+// Editable roles keep their inline editors; any other column is read-only.
+function FieldCell({
+  folderId,
+  item,
+  row,
+  values,
+}: {
+  folderId: string;
+  item: Item;
+  row: FieldRow;
+  values?: FieldValuesByItem;
+}) {
+  switch (row.role) {
+    case "STATUS":
+      return <StatusCell item={item} />;
+    case "PRIORITY":
+      return <PriorityCell item={item} field={row.definition} />;
+    case "ASSIGNEE":
+      return <AssigneeCell folderId={folderId} item={item} />;
+    case "DUE_DATE":
+      return <DueDateCell item={item} />;
+  }
+  const value = row.role ? roleValue(item, row.role) : values?.get(item.id)?.get(row.key);
+  if (isEmptyFieldValue(value)) return null;
+  const field: CardField = {
+    key: row.key,
+    label: row.label,
+    role: row.role,
+    definition: row.definition,
+    value,
+  };
+  return (
+    <div className={cn("px-2.5 text-sm", isNumericColumn(row) && "text-right tabular-nums")}>
+      <ItemFieldValue field={field} folderId={folderId} item={item} />
+    </div>
+  );
 }
 
 function ItemRow({
   folderId,
   item,
-  columns,
-  priorityField,
+  rows,
+  values,
 }: {
   folderId: string;
   item: Item;
-  columns: VisibleColumns;
-  priorityField?: CustomFieldDefinition;
+  rows: FieldRow[];
+  values?: FieldValuesByItem;
 }) {
   const { openItem } = useItemPanel();
   const selection = useItemSelection();
   const isSelected = selection.isSelected(item.id);
 
   return (
-    <TableRow data-state={isSelected ? "selected" : undefined}>
-      <TableCell className={cn(CELL_CLASS, "text-center")}>
+    <TableRow className="group/row" data-state={isSelected ? "selected" : undefined}>
+      <TableCell className={cn(CELL_CLASS, STICKY_CELL_CLASS, "left-0 text-center")}>
         <Checkbox
           className="mx-auto"
           checked={isSelected}
@@ -159,29 +214,14 @@ function ItemRow({
           onCheckedChange={() => selection.toggle(item)}
         />
       </TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell className={cn(CELL_CLASS, STICKY_CELL_CLASS, STICKY_EDGE_CLASS, "left-10")}>
         <ItemTitleCell itemId={item.id} title={item.title} />
       </TableCell>
-      {columns.status ? (
-        <TableCell className={CELL_CLASS}>
-          <StatusCell item={item} />
+      {rows.map((row) => (
+        <TableCell key={row.key} className={CELL_CLASS}>
+          <FieldCell folderId={folderId} item={item} row={row} values={values} />
         </TableCell>
-      ) : null}
-      {columns.priority ? (
-        <TableCell className={CELL_CLASS}>
-          <PriorityCell item={item} field={priorityField} />
-        </TableCell>
-      ) : null}
-      {columns.assignee ? (
-        <TableCell className={CELL_CLASS}>
-          <AssigneeCell folderId={folderId} item={item} />
-        </TableCell>
-      ) : null}
-      {columns.dueDate ? (
-        <TableCell className={CELL_CLASS}>
-          <DueDateCell item={item} />
-        </TableCell>
-      ) : null}
+      ))}
       <TableCell className={cn(CELL_CLASS, "text-center")}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -249,7 +289,8 @@ function QuickAddRow({
   );
 }
 
-const HEAD_CLASS = "h-9! border-r border-border/60 px-2.5 text-xs text-muted-foreground last:border-r-0";
+const HEAD_CLASS =
+  "h-9! border-r border-border/60 bg-background px-3 text-xs font-medium text-muted-foreground last:border-r-0";
 
 /**
  * Spreadsheet-style view of one column's items: every cell edits in place and
@@ -260,6 +301,8 @@ export function ItemTable({
   sectionId,
   items,
   canManage,
+  rows,
+  values,
   emptyMessage = "Nenhum item aqui ainda.",
   scrollable = true,
 }: {
@@ -267,6 +310,8 @@ export function ItemTable({
   sectionId: string;
   items: Item[];
   canManage: boolean;
+  rows: FieldRow[];
+  values?: FieldValuesByItem;
   emptyMessage?: string;
   // The table has a minimum width. When the parent already guarantees that
   // width and owns the horizontal scroll (the board), pass `false` so the table
@@ -274,15 +319,13 @@ export function ItemTable({
   scrollable?: boolean;
 }) {
   const selection = useItemSelection();
-  const { hasRole, roleField } = useFolderFieldRoles(folderId);
-  const columns: VisibleColumns = {
-    status: hasRole("STATUS"),
-    priority: hasRole("PRIORITY"),
-    assignee: hasRole("ASSIGNEE"),
-    dueDate: hasRole("DUE_DATE"),
-  };
-  const colSpan = 3 + Object.values(columns).filter(Boolean).length;
-  const priorityField = roleField("PRIORITY");
+  const columns = React.useMemo(() => tableColumns(rows), [rows]);
+  const emptyKeys = React.useMemo(
+    () => emptyColumnKeys(columns, items, values),
+    [columns, items, values]
+  );
+  const minWidth = tableMinWidth(columns);
+  const colSpan = columns.length + 3;
   const selectedHere = items.filter((item) => selection.isSelected(item.id)).length;
   const allSelected = items.length > 0 && selectedHere === items.length;
 
@@ -290,13 +333,18 @@ export function ItemTable({
     <div
       className={cn(
         "rounded-md border border-border/60 bg-background",
-        !scrollable && "**:data-[slot=table-container]:overflow-visible"
+        // Scrolling on its own (dedicated page), the table keeps focused
+        // editors clear of the sticky columns: scroll-pl-80 = 320px =
+        // STICKY_COLUMNS_WIDTH. On the board the board's scroller does it.
+        scrollable
+          ? "**:data-[slot=table-container]:scroll-pl-80"
+          : "**:data-[slot=table-container]:overflow-visible"
       )}
     >
-      <Table className="min-w-4xl table-fixed">
+      <Table className="table-fixed" style={{ minWidth }}>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className={cn(HEAD_CLASS, "w-10 px-0.5!")}>
+            <TableHead className={cn(HEAD_CLASS, "sticky left-0 z-10 w-10 px-0.5!")}>
               <Checkbox
                 className="mx-auto"
                 checked={allSelected ? true : selectedHere > 0 ? "indeterminate" : false}
@@ -309,27 +357,24 @@ export function ItemTable({
                 }
               />
             </TableHead>
-            <TableHead className={cn(HEAD_CLASS, "w-auto")}>Item</TableHead>
-            {columns.status ? (
-              <TableHead className={cn(HEAD_CLASS, "w-44")}>
-                {roleField("STATUS")?.name ?? "Status"}
+            <TableHead className={cn(HEAD_CLASS, "sticky left-10 z-10 w-auto", STICKY_EDGE_CLASS)}>Item</TableHead>
+            {columns.map((row) => (
+              <TableHead
+                key={row.key}
+                style={{ width: columnWidth(row) }}
+                // A column no item here fills is kept (the folder decides the
+                // columns) but recedes, so the filled ones lead the eye.
+                title={emptyKeys.has(row.key) ? `Nenhum item desta coluna tem “${row.label}”` : row.label}
+                className={cn(
+                  HEAD_CLASS,
+                  "py-1 whitespace-normal",
+                  isNumericColumn(row) && "text-right",
+                  emptyKeys.has(row.key) && "text-muted-foreground/70"
+                )}
+              >
+                <span className="line-clamp-2 leading-tight break-words">{row.label}</span>
               </TableHead>
-            ) : null}
-            {columns.priority ? (
-              <TableHead className={cn(HEAD_CLASS, "w-40")}>
-                {roleLabel(priorityField, "PRIORITY")}
-              </TableHead>
-            ) : null}
-            {columns.assignee ? (
-              <TableHead className={cn(HEAD_CLASS, "w-48")}>
-                {roleLabel(roleField("ASSIGNEE"), "ASSIGNEE")}
-              </TableHead>
-            ) : null}
-            {columns.dueDate ? (
-              <TableHead className={cn(HEAD_CLASS, "w-40")}>
-                {roleLabel(roleField("DUE_DATE"), "DUE_DATE")}
-              </TableHead>
-            ) : null}
+            ))}
             <TableHead className={cn(HEAD_CLASS, "w-12")}>
               <span className="sr-only">Abrir</span>
             </TableHead>
@@ -348,8 +393,8 @@ export function ItemTable({
                 key={item.id}
                 folderId={folderId}
                 item={item}
-                columns={columns}
-                priorityField={priorityField}
+                rows={columns}
+                values={values}
               />
             ))
           )}

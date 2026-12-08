@@ -86,6 +86,10 @@ export const queryKeys = {
     subitems: (itemId: string) => ["items", itemId, "subitems"] as const,
     customFieldValues: (itemId: string) =>
       ["items", itemId, "custom-field-values"] as const,
+    // Valores dos campos da pasta para a ficha; sob a raiz `items`, então a invalidação ampla os renova.
+    folderFieldValues: (folderId: string, itemIds: string[]) =>
+      ["items", "field-values", folderId, itemIds] as const,
+    folderFieldValuesAll: () => ["items", "field-values"] as const,
     // Campos só do item; sob a raiz `items`, então a invalidação ampla o renova.
     ownFields: (itemId: string) => ["items", itemId, "own-custom-fields"] as const,
     dependencies: (itemId: string) => ["items", itemId, "dependencies"] as const,

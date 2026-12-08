@@ -34,7 +34,7 @@ import { RestrictFieldDialog } from "@/features/custom-fields/components/restric
 import { OptionChip } from "@/features/custom-fields/components/option-chip";
 import { getOptionColor } from "@/features/custom-fields/lib/option-colors";
 import { activeFolderFields, folderFields, reorderIds } from "@/lib/field-roles";
-import type { CustomFieldDefinition, FieldRole } from "@/types/custom-field";
+import type { CustomFieldDefinition } from "@/types/custom-field";
 
 const SELECT_TYPES = ["SINGLE_SELECT", "MULTI_SELECT"];
 
@@ -42,19 +42,6 @@ const SELECT_TYPES = ["SINGLE_SELECT", "MULTI_SELECT"];
 function typeLabel(type: CustomFieldDefinition["type"]) {
   return type === "STATUS" ? "Etapa (fluxo)" : CUSTOM_FIELD_TYPE_LABEL[type];
 }
-
-// Dica discreta do que cada papel alimenta no produto.
-const ROLE_HINT: Record<FieldRole, string> = {
-  STATUS: "Usado no fluxo de etapas, no quadro e nos filtros por etapa.",
-  DUE_DATE: "Usado em avisos de prazo, agenda e calendário.",
-  START_DATE: "Usado na linha do tempo e no cálculo de duração.",
-  ASSIGNEE: "Usado em atribuições, notificações e filtros por responsável.",
-  PARTICIPANTS: "Usado para acompanhar quem participa do item.",
-  PRIORITY: "Usado para ordenar e filtrar por urgência.",
-  MILESTONE: "Usado para marcar marcos nos itens.",
-  ESTIMATE: "Usado em relatórios de esforço e carga de trabalho.",
-  STORY_POINTS: "Usado em planejamento e velocidade das iterações.",
-};
 
 // Opções editáveis: comuns de seleção e a PRIORITY (outros papéis têm opções fixas no servidor).
 function canEditOptions(definition: CustomFieldDefinition) {
@@ -88,14 +75,6 @@ export function CustomFieldsList({
 
   return (
     <div className="space-y-4">
-      <RoleGate allowed={canManage}>
-        <div className="flex justify-end">
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus /> Novo campo
-          </Button>
-        </div>
-      </RoleGate>
-
       {fieldsQuery.isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -126,9 +105,6 @@ export function CustomFieldsList({
                   <span className="font-medium text-foreground">{definition.name}</span>
                   <Badge variant="secondary">{typeLabel(definition.type)}</Badge>
                 </div>
-                {definition.role ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{ROLE_HINT[definition.role]}</p>
-                ) : null}
                 {definition.options && definition.options.length > 0 ? (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     <ListTree className="size-3.5 shrink-0 text-muted-foreground" />
@@ -213,6 +189,15 @@ export function CustomFieldsList({
               ) : null}
             </Card>
           ))}
+          <RoleGate allowed={canManage}>
+            <Button
+              variant="outline"
+              className="h-12 w-full border-dashed border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus /> Novo campo
+            </Button>
+          </RoleGate>
         </div>
       )}
 

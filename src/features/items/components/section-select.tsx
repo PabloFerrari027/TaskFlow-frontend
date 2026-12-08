@@ -17,12 +17,14 @@ export function SectionSelect({
   onChange,
   disabled,
   placeholder = "Selecione uma coluna",
+  ariaLabel,
 }: {
   folderId: string;
   value: string | undefined;
   onChange: (value: string) => void;
   disabled?: boolean;
   placeholder?: string;
+  ariaLabel?: string;
 }) {
   const sectionsQuery = useSectionsQuery(folderId);
   // Sub-sections are listed right under their parent with the full path as the
@@ -37,7 +39,7 @@ export function SectionSelect({
 
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger className="w-full">
+      <SelectTrigger className="w-full" aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

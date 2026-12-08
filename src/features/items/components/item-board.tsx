@@ -17,6 +17,7 @@ import { ItemViewToggle } from "@/features/items/components/item-view-toggle";
 import { SavedViewsMenu } from "@/features/items/components/saved-views-menu";
 import { useItemFilters } from "@/features/items/hooks/use-item-filters";
 import { useItemViewMode } from "@/features/items/hooks/use-item-view-mode";
+import { STICKY_COLUMNS_WIDTH } from "@/lib/item-table-columns";
 
 export function ItemBoard(props: { folderId: string; canManage: boolean }) {
   return (
@@ -106,6 +107,9 @@ function ItemBoardContent({
         <div
           data-tour="board-columns"
           className="flex items-start gap-4 overflow-x-auto pb-2"
+          // In Linhas the item tables' selection + title columns are sticky
+          // against this scroller: keep a Tab-focused editor clear of them.
+          style={viewMode === "table" ? { scrollPaddingLeft: STICKY_COLUMNS_WIDTH } : undefined}
         >
           {rootSections.map((section, index) => (
             <SectionColumn

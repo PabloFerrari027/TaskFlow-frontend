@@ -18,6 +18,7 @@ export function ItemSectionSelect({
     <SectionSelect
       folderId={folderId}
       value={sectionId}
+      ariaLabel="Coluna"
       disabled={moveMutation.isPending}
       onChange={(next) => {
         if (next !== sectionId) {

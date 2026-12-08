@@ -8,7 +8,7 @@ import { FoldedSection } from "@/components/shared/folded-section";
 import { MemberAvatar, MemberIdLabel } from "@/components/shared/member-avatar";
 import { useItemQuery } from "@/features/items/hooks/use-items";
 import { ItemSectionSelect } from "@/features/items/components/item-section-select";
-import { ItemFieldsList } from "@/features/items/components/item-fields-list";
+import { ItemFieldsList, PropertyRow } from "@/features/items/components/item-fields-list";
 import {
   ItemDescriptionField,
   ItemTitleField,
@@ -26,7 +26,7 @@ import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-f
 import { cn } from "@/lib/utils";
 
 // Shared by the full-screen item page and the side panel. One reading column
-// in both: title, the few properties everyone uses, then the rest folded away.
+// in both: title, the few properties everyone uses, then the rest inline, history folded.
 export function ItemDetailView({
   folderId,
   itemId,
@@ -66,18 +66,22 @@ export function ItemDetailView({
 
       <ItemFieldsList folderId={folderId} item={item} />
 
-      <FoldedSection
-        title="Mais detalhes"
-        hint="Coluna, dependências, aprovações, tempo e quem criou"
-      >
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium">Coluna</p>
-          <ItemSectionSelect folderId={folderId} itemId={item.id} sectionId={item.sectionId} />
-          <p className="text-xs text-muted-foreground">
-            Onde o item aparece no quadro da pasta. Mudar de coluna não muda a etapa.
-          </p>
+      <div className="space-y-6">
+        <div className="divide-y border-y">
+          <PropertyRow label="Coluna">
+            <ItemSectionSelect folderId={folderId} itemId={item.id} sectionId={item.sectionId} />
+          </PropertyRow>
+          <PropertyRow label="Criado por">
+            {item.createdBy ? (
+              <div className="flex items-center gap-2">
+                <MemberAvatar userId={item.createdBy} />
+                <MemberIdLabel userId={item.createdBy} />
+              </div>
+            ) : (
+              <span className="text-sm text-muted-foreground">Criador desconhecido</span>
+            )}
+          </PropertyRow>
         </div>
-        <Separator />
         <ItemDependenciesSection folderId={folderId} itemId={item.id} />
         <Separator />
         <ItemApprovalsSection folderId={folderId} itemId={item.id} />
@@ -86,19 +90,7 @@ export function ItemDetailView({
           itemId={item.id}
           estimateMinutes={hasRole("ESTIMATE") ? item.estimateMinutes : null}
         />
-        <Separator />
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium">Criado por</p>
-          {item.createdBy ? (
-            <div className="flex items-center gap-2">
-              <MemberAvatar userId={item.createdBy} />
-              <MemberIdLabel userId={item.createdBy} />
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Criador desconhecido</p>
-          )}
-        </div>
-      </FoldedSection>
+      </div>
 
       <SubitemList folderId={folderId} parentItemId={item.id} sectionId={item.sectionId} />
 
