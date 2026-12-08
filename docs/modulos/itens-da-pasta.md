@@ -12,15 +12,24 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 - Campo **vazio não aparece** (null, texto vazio, lista vazia, `false`). O **0 não é vazio** e aparece.
 - Sem "Sem responsável" e sem a linha fixa "Atualizado há X". Descrição em até 2 linhas; capa e contagem de anexos continuam.
 - Valores são **só leitura** (`item-field-value.tsx`): etapa como chip (não é mais seletor), prazo com o selo de prazo, pessoas como avatares, prioridade com a cor da opção, estimativa com ícone de relógio. MILESTONE e CHECKBOX mostram o ícone e "Sim" (só aparecem quando verdadeiros). Campos comuns usam `formatCustomFieldValue` e chips de opção.
+- **Layout da ficha:** título em semibold (até 2 linhas) e contagem de anexos à direita; descrição apagada; abaixo de um separador, os campos numa grade de duas trilhas com o **rótulo em largura fixa de 6rem** em todos os cartões (os valores começam no mesmo x em todos), rótulos em 12px apagados, valores em 12px medium com algarismos tabulares, cada linha com **altura mínima de 24px** (texto, chips de 20px e avatares de 24px seguem o mesmo ritmo). "+N campos" fica alinhado com os valores.
+- **Grade de cartões:** a lista da coluna é uma grade `auto-fill` com trilhas de no mínimo ~17rem (`section-column.tsx`): uma coluna estreita do quadro mostra um cartão por linha; uma coluna larga (quadro com uma só coluna, página da coluna) mostra vários lado a lado, em vez de cartões esticados com metade vazia. Soltar um item sobre outro continua inserindo antes/depois dele (na grade, "antes" é a posição anterior na ordem de leitura).
+- Cabeçalho da coluna: o nome começa rente aos cartões; a alça de arrastar a coluna fica no recuo à esquerda e o "selecionar todos" fica com os controles da direita (aparecem ao passar o mouse, ou sempre se já houver seleção).
 - Clicar no cartão abre o item. Arrastar, seleção múltipla, filtros e `data-tour` continuam como antes.
 
 ### Linhas (tabela)
 
-`item-table.tsx`: **uma coluna por campo ativo da pasta**, na ordem e com os nomes dela, no lugar das quatro colunas fixas.
+`item-table.tsx`: **uma coluna por campo ativo da pasta**, com os nomes dela, no lugar das quatro colunas fixas. Regras puras em `src/lib/item-table-columns.ts` (testadas).
+
+- **Ordem:** os **campos comuns** da pasta vêm logo depois do título, na ordem da aba Campos; os **papéis** (etapa, prazo, responsável...) vêm depois, também na ordem da aba (`tableColumns`). A ordem não depende dos valores, para uma coluna não pular de lugar quando alguém a preenche.
+- **Seleção e título fixos** (`sticky`) ao rolar na horizontal; a rolagem continua sendo a do quadro.
+- **Altura de linha fixa** (40px) e **largura por tipo** (`columnWidth`: caixa/marco 112, pontos 128, número 136, data 144, prazo/início/estimativa 152, etapa/prioridade/seleção única/pessoas 160, responsável 184, texto/múltipla 224, demais 176).
+- **Números** (NUMBER, estimativa, pontos) à direita, com algarismos tabulares, cabeçalho incluído (`isNumericColumn`).
+- **Vazio é vazio:** sem "Sem responsável", "Sem prioridade" ou "dd/mm/aaaa" nas células. A seta do seletor e o ícone de calendário aparecem ao passar o mouse na linha ou com foco (e sempre em telas de toque). O cabeçalho de uma coluna que **nenhum item mostrado preenche** fica apagado, com dica (`emptyColumnKeys`); a coluna continua lá, porque quem decide as colunas é a pasta.
 
 - Como toda pasta nasce com os 9 papéis ativos, são 9 ou mais colunas até a pessoa tirar campos na aba Campos.
 - **Editáveis no lugar só** STATUS, PRIORITY, ASSIGNEE e DUE_DATE (os editores de célula que já existiam). Os demais papéis e os campos comuns são só leitura; o botão de abrir leva ao item.
-- A largura mínima da tabela cresce com o número de colunas (`tableMinWidth`: seleção 40 + título 320 + 176 por campo + abrir 48). No quadro, a **largura mínima da coluna cresce junto** (`section-column.tsx`, somada à moldura da coluna), então a tabela nunca fica mais larga que a coluna.
+- A largura mínima da tabela cresce com as colunas (`tableMinWidth`: seleção 40 + título 280 + a soma das larguras por tipo + abrir 48). No quadro, a **largura mínima da coluna cresce junto** (`section-column.tsx`, somada à moldura da coluna), então a tabela nunca fica mais larga que a coluna.
 
 ## De onde vêm os valores
 
@@ -40,4 +49,5 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 - `config.columns` das visões salvas continua **ignorado** (`src/features/items/lib/saved-view-mapping.ts` não aplica): a ordem e os campos da pasta mandam.
 - Edição no lugar só de 4 colunas; o resto só pelo item aberto.
 - O teto de 6 campos no cartão vale para os preenchidos; quem controla quais aparecem primeiro é a ordem da aba Campos.
-- Sem teste automatizado de componente (o repositório só testa `.ts` puro); conferido no navegador em 2026-12-08: ficha, Linhas com rolagem do quadro e atualização do cartão ao gravar valor no item aberto.
+- Sem teste automatizado de componente (o repositório só testa `.ts` puro); conferido no navegador em 2026-12-08: ficha, Linhas com rolagem do quadro e atualização do cartão ao gravar valor no item aberto; o novo layout (grade da ficha, grade de cartões, Linhas com comuns primeiro e título fixo) conferido no tema escuro.
+- A ordem das Linhas (comuns antes dos papéis) **não segue à risca a ordem da aba Campos**, ao contrário do cartão, que segue.
