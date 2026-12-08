@@ -136,8 +136,9 @@ export function SectionColumn({
 
   const loadedItems = React.useMemo(() => itemsQuery.data?.data ?? [], [itemsQuery.data]);
   const items = React.useMemo(() => applyItemFilters(loadedItems, filters), [loadedItems, filters]);
-  const itemIds = React.useMemo(() => items.map((item) => item.id), [items]);
-  // Uma busca por coluna com os valores dos campos comuns dos itens que ela mostra.
+  // Ids dos itens carregados (sem os filtros), para os valores não piscarem ao filtrar.
+  const itemIds = React.useMemo(() => loadedItems.map((item) => item.id), [loadedItems]);
+  // Uma busca por coluna com os valores dos campos comuns dos itens que ela carregou.
   const fieldValues = useFolderItemsFieldValuesQuery(folderId, itemIds);
   const isFiltering = countActiveFilters(filters) > 0;
   const hiddenByFilters = loadedItems.length - items.length;

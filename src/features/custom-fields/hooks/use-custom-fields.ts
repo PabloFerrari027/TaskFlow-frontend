@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { customFieldsService } from "@/features/custom-fields/api/custom-fields-service";
@@ -45,7 +45,7 @@ export function useFolderFieldRoles(folderId: string) {
   };
 }
 
-// Valores dos campos comuns de vários itens da pasta, em pedaços de 200 ids.
+// Valores dos campos comuns de vários itens da pasta, em pedaços de 100 ids.
 export function useFolderItemsFieldValuesQuery(folderId: string, itemIds: string[]) {
   const chunks = useMemo(() => chunkIds([...itemIds].sort()), [itemIds]);
   const results = useQueries({
@@ -53,6 +53,7 @@ export function useFolderItemsFieldValuesQuery(folderId: string, itemIds: string
       queryKey: queryKeys.items.folderFieldValues(folderId, chunk),
       queryFn: () => customFieldsService.listFolderItemsValues(folderId, chunk),
       enabled: Boolean(folderId) && chunk.length > 0,
+      placeholderData: keepPreviousData,
     })),
   });
   const datas = results.map((result) => result.data);
