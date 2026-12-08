@@ -43,9 +43,9 @@ export function PropertyRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-1.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
       <div className="min-w-0">
-        <span className="block truncate text-sm text-muted-foreground">{label}</span>
+        <span className="block text-sm leading-snug break-words text-muted-foreground">{label}</span>
         {tag ? <span className="block text-[11px] text-muted-foreground/80">{tag}</span> : null}
       </div>
       <div className="flex min-w-0 max-w-sm items-center gap-1">

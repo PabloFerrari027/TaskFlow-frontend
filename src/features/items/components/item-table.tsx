@@ -364,15 +364,15 @@ export function ItemTable({
                 style={{ width: columnWidth(row) }}
                 // A column no item here fills is kept (the folder decides the
                 // columns) but recedes, so the filled ones lead the eye.
-                title={emptyKeys.has(row.key) ? `Nenhum item desta coluna tem “${row.label}”` : undefined}
+                title={emptyKeys.has(row.key) ? `Nenhum item desta coluna tem “${row.label}”` : row.label}
                 className={cn(
                   HEAD_CLASS,
-                  "truncate",
+                  "py-1 whitespace-normal",
                   isNumericColumn(row) && "text-right",
                   emptyKeys.has(row.key) && "text-muted-foreground/70"
                 )}
               >
-                {row.label}
+                <span className="line-clamp-2 leading-tight break-words">{row.label}</span>
               </TableHead>
             ))}
             <TableHead className={cn(HEAD_CLASS, "w-12")}>

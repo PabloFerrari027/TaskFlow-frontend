@@ -125,7 +125,7 @@ export function ItemCardItem({ item, onReorder, rows, values }: ItemCardItemProp
           {visible.map((field) => (
             <React.Fragment key={field.key}>
               <dt className="flex min-h-6 min-w-0 items-center text-xs text-muted-foreground">
-                <span className="truncate" title={field.label}>
+                <span className="leading-tight break-words" title={field.label}>
                   {field.label}
                 </span>
               </dt>
