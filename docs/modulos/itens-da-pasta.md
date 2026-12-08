@@ -21,7 +21,7 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 
 `item-table.tsx`: **uma coluna por campo ativo da pasta**, com os nomes dela, no lugar das quatro colunas fixas. Regras puras em `src/lib/item-table-columns.ts` (testadas).
 
-- **Ordem:** os **campos comuns** da pasta vêm logo depois do título, na ordem da aba Campos; os **papéis** (etapa, prazo, responsável...) vêm depois, também na ordem da aba (`tableColumns`). A ordem não depende dos valores, para uma coluna não pular de lugar quando alguém a preenche.
+- **Ordem:** as colunas são os campos ativos da pasta, **na mesma ordem e com os mesmos nomes da aba Campos**, comuns e papéis misturados (`tableColumns`; decisão do usuário em 2026-12-08). A ordem não depende dos valores, para uma coluna não pular de lugar quando alguém a preenche.
 - **Seleção e título fixos** (`sticky`) ao rolar na horizontal; a rolagem continua sendo a do quadro. A borda direita do título é uma sombra interna (a borda da célula some ao rolar numa tabela de bordas colapsadas). O rolador do quadro (no modo Linhas) e o da tabela na página da coluna têm `scroll-padding-left` de 320px (`STICKY_COLUMNS_WIDTH`): um editor focado com Tab que estava todo embaixo das colunas fixas rola para a vista.
 - **Altura de linha fixa** (40px) e **largura por tipo** (`columnWidth`: caixa/marco 112, pontos 128, número 136, data 144, prazo/início/estimativa 152, etapa/prioridade/seleção única/pessoas 160, responsável 184, texto/múltipla 224, demais 176).
 - **Números** (NUMBER, estimativa, pontos) à direita, com algarismos tabulares, cabeçalho incluído (`isNumericColumn`).
@@ -42,7 +42,7 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 ## O que fica só no item aberto
 
 - Campos **só deste item** (fase 4): aparecem apenas no item aberto, nunca no cartão nem nas Linhas.
-- Bastidores ("Mais detalhes": coluna, dependências, aprovações, tempo, quem criou).
+- Bastidores (coluna, quem criou, dependências, aprovações e tempo), em linha logo abaixo dos campos, sem dobra; só o "Histórico" fica dobrado.
 
 ## Limitações conhecidas
 
@@ -50,4 +50,3 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 - Edição no lugar só de 4 colunas; o resto só pelo item aberto.
 - O teto de 6 campos no cartão vale para os preenchidos; quem controla quais aparecem primeiro é a ordem da aba Campos.
 - Sem teste automatizado de componente (o repositório só testa `.ts` puro); conferido no navegador em 2026-12-08: ficha, Linhas com rolagem do quadro e atualização do cartão ao gravar valor no item aberto; o novo layout (grade da ficha, grade de cartões, Linhas com comuns primeiro e título fixo) conferido no tema escuro.
-- A ordem das Linhas (comuns antes dos papéis) **não segue à risca a ordem da aba Campos**, ao contrário do cartão, que segue.

@@ -6,9 +6,9 @@ Estado atual. Contrato do backend: `API.md`, seção 10 "Custom Fields" e "Pasta
 
 Cada pasta tem uma **lista única de campos**, na ordem e com o nome que a pasta definir. Os campos nativos do item (status/etapa, prioridade, responsável, prazo, início, marco, estimativa, pontos) e os campos personalizados comuns aparecem juntos. Cada campo nativo tem um **papel** (`FieldRole`); o campo comum não tem papel. Duração (`DURATION`) é um **tipo** de campo comum, não um papel.
 
-- **Configurar campos** (`custom-fields-list.tsx`, na aba **Campos** da pasta): lista única com dica por papel (`ROLE_HINT`), setas para reordenar (`PUT /folders/:id/custom-fields/order`), Renomear (`PATCH /custom-fields/:id/details`), Editar opções (comuns de seleção e PRIORITY; em PRIORITY não se adiciona nem remove, e toda opção precisa de nome), **Deixar só em um item** (só campos comuns; abaixo) e **Tirar da pasta**.
+- **Configurar campos** (`custom-fields-list.tsx`, na aba **Campos** da pasta): lista única (sem descrição nem dica por campo), setas para reordenar (`PUT /folders/:id/custom-fields/order`), Renomear (`PATCH /custom-fields/:id/details`), Editar opções (comuns de seleção e PRIORITY; em PRIORITY não se adiciona nem remove, e toda opção precisa de nome), **Deixar só em um item** (só campos comuns; abaixo) e **Tirar da pasta**.
 - **Tirar/devolver:** tirar um campo com papel mostra antes os dependentes (visões salvas, gráficos, recorrências, automações e formulários) e exige confirmação; o campo vai para a seção "Campos tirados da pasta" (arquivados, sem `itemId`) com o botão Devolver. Campos com papel exigem os dependentes carregados, então o botão fica desabilitado sem conexão.
-- **Detalhe do item** (`item-fields-list.tsx`): a mesma lista, no painel e na página, na ordem da pasta. "Mais detalhes" guarda só a estrutura (não campos). Enquanto as definições faltam ou falham, `folderFieldRows` devolve linhas de fallback (`ROLE_FALLBACK_LABELS`) para os campos nativos não sumirem.
+- **Detalhe do item** (`item-fields-list.tsx`): a mesma lista, no painel e na página, na ordem da pasta. Logo abaixo ficam, sem dobra, coluna, quem criou, dependências, aprovações e tempo. Enquanto as definições faltam ou falham, `folderFieldRows` devolve linhas de fallback (`ROLE_FALLBACK_LABELS`) para os campos nativos não sumirem.
 - **Criação, cartão, tabela, filtros, subitens e cronograma** respeitam os papéis presentes (abaixo). Como a lista da pasta (cartão e Linhas) mostra esses campos: [itens-da-pasta](itens-da-pasta.md).
 
 ## Campo só do item
@@ -58,6 +58,6 @@ Arquivar/devolver invalida toda a raiz de itens (`queryKeys.items.root()`), para
 - O conflito de promoção não traz nomes de itens: a lista agrupa por tipo, com contagem.
 - Para escolher o item em "Deixar só em um item" é preciso digitar ao menos 2 letras do título (busca do workspace).
 - Restringir é recusado enquanto alguma visão salva usa o campo ou alguma recorrência da pasta o preenche; a pessoa precisa editar as visões e as recorrências antes (inclusive pedir a outra pessoa, no caso de visão pessoal dela).
-- Textos de dica por papel (`ROLE_HINT`) e "Campo tirado da pasta." e "Campo devolvido à pasta." são redação do implementador; revisar com produto.
+- Os textos "Campo tirado da pasta." e "Campo devolvido à pasta." são redação do implementador; revisar com produto.
 - O rótulo de STATUS fica "Status" em cabeçalho e filtro (fallback atual), não "Etapa".
 - Sem verificação visual no navegador nas tasks desta fase.
