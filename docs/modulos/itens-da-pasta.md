@@ -25,10 +25,10 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 ## De onde vêm os valores
 
 - **Campos com papel** (etapa, prazo, responsável, prioridade, quem acompanha, início, marco, estimativa, pontos): do próprio item (`roleValue` em `src/lib/item-card-fields.ts`), com a atualização otimista de sempre.
-- **Campos comuns**: do endpoint em lote, buscado por `useFolderItemsFieldValuesQuery(folderId, itemIds)` (`use-custom-fields.ts`) uma vez por coluna do quadro, com os ids dos itens que ela carregou. Os ids vão **em pedaços de 200** (`chunkIds`; o back-end recusa mais que isso), um `useQuery` por pedaço, e `indexFieldValues` monta o mapa `itemId → definitionId → valor`.
+- **Campos comuns**: do endpoint em lote, buscado por `useFolderItemsFieldValuesQuery(folderId, itemIds)` (`use-custom-fields.ts`) uma vez por coluna do quadro, com os ids de todos os itens que ela carregou (antes dos filtros, para os valores não piscarem ao filtrar), mantendo os dados anteriores enquanto a nova lista chega (`keepPreviousData`). Os ids vão **em pedaços de 100** (`chunkIds`; o back-end aceita até 200, e 100 mantém a URL abaixo dos limites de proxy), um `useQuery` por pedaço, e `indexFieldValues` monta o mapa `itemId → definitionId → valor`.
 - `section-column.tsx` chama o hook e passa os valores a cada cartão/linha; gravar um valor no item aberto (`useSetItemCustomFieldValueMutation`) invalida também os valores em lote, e o cartão se atualiza.
 - **Se o lote falhar ou ainda não chegou**, o cartão mostra só os campos com papel, sem mensagem por cartão. Os comuns entram quando o lote chega.
-- Mesmas regras de permissão e de capacidade (`field-roles`) da leitura por item.
+- O lote ignora o cabeçalho de capacidade e devolve só os campos comuns da pasta (os papéis vêm do item); a permissão de leitura é a da pasta.
 
 ## O que fica só no item aberto
 
@@ -37,7 +37,7 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 
 ## Limitações conhecidas
 
-- `config.columns` das visões salvas continua **ignorado** (`saved-view-mapping.ts` não aplica): a ordem e os campos da pasta mandam.
+- `config.columns` das visões salvas continua **ignorado** (`src/features/items/lib/saved-view-mapping.ts` não aplica): a ordem e os campos da pasta mandam.
 - Edição no lugar só de 4 colunas; o resto só pelo item aberto.
 - O teto de 6 campos no cartão vale para os preenchidos; quem controla quais aparecem primeiro é a ordem da aba Campos.
 - Sem verificação visual registrada em teste automatizado; a tabela com 9+ colunas rola na horizontal.
