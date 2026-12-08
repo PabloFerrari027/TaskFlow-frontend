@@ -32,7 +32,7 @@ import { SectionFormDialog } from "@/features/sections/components/section-form-d
 import { SectionActionsBar } from "@/features/sections/components/section-actions-bar";
 import { MoveSectionDialog } from "@/features/sections/components/move-section-dialog";
 import { ItemCardItem } from "@/features/items/components/item-card-item";
-import { ItemTable } from "@/features/items/components/item-table";
+import { ItemTable, tableMinWidth } from "@/features/items/components/item-table";
 import type { ItemViewMode } from "@/features/items/hooks/use-item-view-mode";
 import {
   applyItemFilters,
@@ -44,14 +44,13 @@ import { setLiftedDragImage, ITEM_DRAG_MIME, SECTION_DRAG_MIME } from "@/lib/dnd
 import { cn } from "@/lib/utils";
 import type { Section } from "@/types/section";
 
-// Must stay >= the auto-layout minimums below (`min-w-80`/`min-w-230`) — a
-// manually resized column skips those Tailwind classes entirely (see the
-// className logic below), so if this floor were lower than what a view
-// actually needs, dragging a column narrow would clip its own content.
-// The table floor is the item table's `min-w-4xl` (896px) plus the column's
-// borders and padding: columns are wide enough that the table never scrolls
-// inside them, and the board's own scrollbar is the only horizontal one.
-const MIN_COLUMN_WIDTH: Record<ItemViewMode, number> = { card: 320, table: 920 };
+// Must stay >= what each view needs — a manually resized column skips the
+// auto-layout minimums, so a floor below the content would clip it. The table
+// floor is the item table's own minimum width (it grows with the folder's
+// fields) plus the column's borders and padding: columns are wide enough that
+// the table never scrolls inside them, and the board's scrollbar is the only one.
+const CARD_MIN_COLUMN_WIDTH = 320;
+const COLUMN_CHROME_WIDTH = 24;
 
 // Each section's root element carries `data-section-drop`. Nested sections
 // render inside their parent's DOM, so drag events bubble to the parent too —
@@ -122,7 +121,9 @@ export function SectionColumn({
   const [width, setWidth] = useSectionColumnWidth(section.id);
   const columnRef = React.useRef<HTMLDivElement>(null);
   // A width saved under another view mode may be below this mode's minimum.
-  const effectiveWidth = width ? Math.max(width, MIN_COLUMN_WIDTH[viewMode]) : null;
+  const minColumnWidth =
+    viewMode === "table" ? tableMinWidth(rows.length) + COLUMN_CHROME_WIDTH : CARD_MIN_COLUMN_WIDTH;
+  const effectiveWidth = width ? Math.max(width, minColumnWidth) : null;
 
   const childSections = React.useMemo(
     () => allSections.filter((candidate) => candidate.parentId === section.id),
@@ -264,7 +265,7 @@ export function SectionColumn({
   function handleResizeStart(e: React.PointerEvent<HTMLDivElement>) {
     e.preventDefault();
     const handle = e.currentTarget;
-    const minWidth = MIN_COLUMN_WIDTH[viewMode];
+    const minWidth = minColumnWidth;
     const startX = e.clientX;
     const startWidth = columnRef.current?.getBoundingClientRect().width ?? minWidth;
     // An auto-sized (`flex-1`) column fills the board, so its starting width
@@ -340,7 +341,13 @@ export function SectionColumn({
       onDragLeave={handleColumnDragLeave}
       onDrop={handleColumnDrop}
       style={
-        !isNested && !expanded && effectiveWidth ? { flex: `0 0 ${effectiveWidth}px` } : undefined
+        !isNested && !expanded
+          ? effectiveWidth
+            ? { flex: `0 0 ${effectiveWidth}px` }
+            : viewMode === "table"
+              ? { minWidth: minColumnWidth }
+              : undefined
+          : undefined
       }
       className={cn(
         "relative flex flex-col transition-colors",
@@ -354,7 +361,7 @@ export function SectionColumn({
             : effectiveWidth
               ? "shrink-0"
               : viewMode === "table"
-                ? "flex-1 min-w-230"
+                ? "flex-1"
                 : "flex-1 min-w-80"),
         isDropTarget && (isNested ? "bg-primary/5 ring-1 ring-primary/50" : "border-primary bg-primary/5"),
         sectionDrop.dropEdge === "left" && "shadow-[inset_2px_0_0_0_var(--primary)]",

@@ -266,6 +266,22 @@ function QuickAddRow({
   );
 }
 
+// Pixel widths behind the Tailwind classes below (w-10, w-44, w-12) and the
+// title column's minimum; `tableMinWidth` sums them for the table and the board.
+const SELECT_COLUMN_WIDTH = 40;
+const TITLE_COLUMN_MIN_WIDTH = 320;
+const FIELD_COLUMN_WIDTH = 176;
+const OPEN_COLUMN_WIDTH = 48;
+
+export function tableMinWidth(fieldCount: number): number {
+  return (
+    SELECT_COLUMN_WIDTH +
+    TITLE_COLUMN_MIN_WIDTH +
+    FIELD_COLUMN_WIDTH * fieldCount +
+    OPEN_COLUMN_WIDTH
+  );
+}
+
 const HEAD_CLASS = "h-9! border-r border-border/60 px-2.5 text-xs text-muted-foreground last:border-r-0";
 
 /**
@@ -295,8 +311,7 @@ export function ItemTable({
   scrollable?: boolean;
 }) {
   const selection = useItemSelection();
-  // checkbox (40) + Item (320 min) + 176 per field column + "Abrir" (48)
-  const minWidth = 40 + 320 + 176 * rows.length + 48;
+  const minWidth = tableMinWidth(rows.length);
   const colSpan = rows.length + 3;
   const selectedHere = items.filter((item) => selection.isSelected(item.id)).length;
   const allSelected = items.length > 0 && selectedHere === items.length;
