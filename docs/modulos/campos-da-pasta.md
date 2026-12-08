@@ -9,7 +9,7 @@ Cada pasta tem uma **lista única de campos**, na ordem e com o nome que a pasta
 - **Configurar campos** (`custom-fields-list.tsx`, na aba **Campos** da pasta): lista única com dica por papel (`ROLE_HINT`), setas para reordenar (`PUT /folders/:id/custom-fields/order`), Renomear (`PATCH /custom-fields/:id/details`), Editar opções (comuns de seleção e PRIORITY; em PRIORITY não se adiciona nem remove, e toda opção precisa de nome), **Deixar só em um item** (só campos comuns; abaixo) e **Tirar da pasta**.
 - **Tirar/devolver:** tirar um campo com papel mostra antes os dependentes (visões salvas, gráficos, recorrências, automações e formulários) e exige confirmação; o campo vai para a seção "Campos tirados da pasta" (arquivados, sem `itemId`) com o botão Devolver. Campos com papel exigem os dependentes carregados, então o botão fica desabilitado sem conexão.
 - **Detalhe do item** (`item-fields-list.tsx`): a mesma lista, no painel e na página, na ordem da pasta. "Mais detalhes" guarda só a estrutura (não campos). Enquanto as definições faltam ou falham, `folderFieldRows` devolve linhas de fallback (`ROLE_FALLBACK_LABELS`) para os campos nativos não sumirem.
-- **Criação, cartão, tabela, filtros, subitens e cronograma** respeitam os papéis presentes (abaixo).
+- **Criação, cartão, tabela, filtros, subitens e cronograma** respeitam os papéis presentes (abaixo). Como a lista da pasta (cartão e Linhas) mostra esses campos: [itens-da-pasta](itens-da-pasta.md).
 
 ## Campo só do item
 

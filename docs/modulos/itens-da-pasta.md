@@ -1,0 +1,43 @@
+# Módulo itens da pasta (frontend)
+
+Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos de tarefa. Decisão: [ADR 0010](../adr/0010-lista-mostra-os-campos-da-pasta.md). Campos e papéis: [campos-da-pasta](campos-da-pasta.md). Endpoint de valores em lote: `GET /folders/:folderId/custom-field-values?itemIds=` (back-end, `API.md`).
+
+## O que o usuário vê
+
+### Cartão (quadro em colunas)
+
+`item-card-item.tsx`: título em destaque e, abaixo, os campos ativos da pasta como pares "rótulo · valor", na ordem e com os nomes da aba **Campos**.
+
+- Mostra no máximo **6 campos preenchidos**; os demais viram "+N campos".
+- Campo **vazio não aparece** (null, texto vazio, lista vazia, `false`). O **0 não é vazio** e aparece.
+- Sem "Sem responsável" e sem a linha fixa "Atualizado há X". Descrição em até 2 linhas; capa e contagem de anexos continuam.
+- Valores são **só leitura** (`item-field-value.tsx`): etapa como chip (não é mais seletor), prazo com o selo de prazo, pessoas como avatares, prioridade com a cor da opção, estimativa com ícone de relógio. MILESTONE e CHECKBOX mostram o ícone e "Sim" (só aparecem quando verdadeiros). Campos comuns usam `formatCustomFieldValue` e chips de opção.
+- Clicar no cartão abre o item. Arrastar, seleção múltipla, filtros e `data-tour` continuam como antes.
+
+### Linhas (tabela)
+
+`item-table.tsx`: **uma coluna por campo ativo da pasta**, na ordem e com os nomes dela, no lugar das quatro colunas fixas.
+
+- Como toda pasta nasce com os 9 papéis ativos, são 9 ou mais colunas até a pessoa tirar campos na aba Campos.
+- **Editáveis no lugar só** STATUS, PRIORITY, ASSIGNEE e DUE_DATE (os editores de célula que já existiam). Os demais papéis e os campos comuns são só leitura; o botão de abrir leva ao item.
+- A largura mínima da tabela cresce com o número de colunas (`tableMinWidth`: seleção 40 + título 320 + 176 por campo + abrir 48). No quadro, a **largura mínima da coluna cresce junto** (`section-column.tsx`, somada à moldura da coluna), então a tabela nunca fica mais larga que a coluna.
+
+## De onde vêm os valores
+
+- **Campos com papel** (etapa, prazo, responsável, prioridade, quem acompanha, início, marco, estimativa, pontos): do próprio item (`roleValue` em `src/lib/item-card-fields.ts`), com a atualização otimista de sempre.
+- **Campos comuns**: do endpoint em lote, buscado por `useFolderItemsFieldValuesQuery(folderId, itemIds)` (`use-custom-fields.ts`) uma vez por coluna do quadro, com os ids dos itens que ela carregou. Os ids vão **em pedaços de 200** (`chunkIds`; o back-end recusa mais que isso), um `useQuery` por pedaço, e `indexFieldValues` monta o mapa `itemId → definitionId → valor`.
+- `section-column.tsx` chama o hook e passa os valores a cada cartão/linha; gravar um valor no item aberto (`useSetItemCustomFieldValueMutation`) invalida também os valores em lote, e o cartão se atualiza.
+- **Se o lote falhar ou ainda não chegou**, o cartão mostra só os campos com papel, sem mensagem por cartão. Os comuns entram quando o lote chega.
+- Mesmas regras de permissão e de capacidade (`field-roles`) da leitura por item.
+
+## O que fica só no item aberto
+
+- Campos **só deste item** (fase 4): aparecem apenas no item aberto, nunca no cartão nem nas Linhas.
+- Bastidores ("Mais detalhes": coluna, dependências, aprovações, tempo, quem criou).
+
+## Limitações conhecidas
+
+- `config.columns` das visões salvas continua **ignorado** (`saved-view-mapping.ts` não aplica): a ordem e os campos da pasta mandam.
+- Edição no lugar só de 4 colunas; o resto só pelo item aberto.
+- O teto de 6 campos no cartão vale para os preenchidos; quem controla quais aparecem primeiro é a ordem da aba Campos.
+- Sem verificação visual registrada em teste automatizado; a tabela com 9+ colunas rola na horizontal.
