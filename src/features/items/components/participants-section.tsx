@@ -46,9 +46,7 @@ export function ParticipantsSection({
     <div className="space-y-1.5">
       {showTitle ? <p className="text-sm font-medium">Quem acompanha</p> : null}
 
-      {participantIds.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Ninguém acompanha este item</p>
-      ) : (
+      {participantIds.length === 0 ? null : (
         <ul className="space-y-1.5">
           {participantIds.map((userId) => (
             <li key={userId} className="flex items-center gap-2">
