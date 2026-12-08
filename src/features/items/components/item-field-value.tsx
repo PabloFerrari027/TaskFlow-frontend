@@ -113,11 +113,11 @@ export function ItemFieldValue({
         />
       );
     case "MILESTONE":
-      return (
+      return value === true ? (
         <span className="inline-flex items-center gap-1 text-xs text-primary">
           <Diamond className="size-3" /> Sim
         </span>
-      );
+      ) : null;
     case "ESTIMATE":
       return typeof value === "number" ? (
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -142,11 +142,11 @@ export function ItemFieldValue({
         </div>
       ) : null;
     case "CHECKBOX":
-      return (
+      return value === true ? (
         <span className="inline-flex items-center gap-1 text-xs text-foreground">
           <CheckSquare className="size-3 text-primary" /> Sim
         </span>
-      );
+      ) : null;
   }
 
   return <TextValue>{formatCustomFieldValue(value, definition?.type)}</TextValue>;
