@@ -74,7 +74,7 @@ function PeopleValue({ userIds }: { userIds: string[] }) {
 }
 
 function TextValue({ children }: { children: React.ReactNode }) {
-  return <span className="block truncate text-xs text-foreground">{children}</span>;
+  return <span className="block truncate text-foreground">{children}</span>;
 }
 
 /**
@@ -114,13 +114,13 @@ export function ItemFieldValue({
       );
     case "MILESTONE":
       return value === true ? (
-        <span className="inline-flex items-center gap-1 text-xs text-primary">
+        <span className="inline-flex items-center gap-1 text-primary">
           <Diamond className="size-3" /> Sim
         </span>
       ) : null;
     case "ESTIMATE":
       return typeof value === "number" ? (
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
           <Clock className="size-3" /> {formatMinutes(value)}
         </span>
       ) : null;
@@ -143,7 +143,7 @@ export function ItemFieldValue({
       ) : null;
     case "CHECKBOX":
       return value === true ? (
-        <span className="inline-flex items-center gap-1 text-xs text-foreground">
+        <span className="inline-flex items-center gap-1 text-foreground">
           <CheckSquare className="size-3 text-primary" /> Sim
         </span>
       ) : null;

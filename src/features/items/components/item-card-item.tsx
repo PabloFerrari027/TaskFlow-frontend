@@ -68,7 +68,7 @@ export function ItemCardItem({ item, onReorder, rows, values }: ItemCardItemProp
         }
       }}
       className={cn(
-        "group/card relative flex w-full cursor-grab flex-col gap-2.5 rounded-lg border border-border/60 bg-background p-3.5 text-left transition-colors hover:bg-muted/50 active:cursor-grabbing",
+        "group/card relative flex w-full min-w-0 cursor-grab flex-col gap-2.5 rounded-lg border border-border/60 bg-background p-3.5 text-left shadow-xs transition-colors hover:border-border hover:bg-muted/30 active:cursor-grabbing",
         isSelected && "border-primary bg-primary/5 hover:bg-primary/10",
         dropEdge === "above" && "shadow-[inset_0_2px_0_0_var(--primary)]",
         dropEdge === "below" && "shadow-[inset_0_-2px_0_0_var(--primary)]"
@@ -95,10 +95,12 @@ export function ItemCardItem({ item, onReorder, rows, values }: ItemCardItemProp
 
       <ItemCardCover item={item} />
 
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-medium text-foreground">{item.title}</span>
+      <div className="flex items-start justify-between gap-3">
+        <span className="line-clamp-2 text-sm leading-5 font-semibold text-foreground">
+          {item.title}
+        </span>
         {item.attachments.length > 0 ? (
-          <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+          <span className="flex h-5 shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
             <Paperclip className="size-3.5" />
             {item.attachments.length}
           </span>
@@ -106,26 +108,34 @@ export function ItemCardItem({ item, onReorder, rows, values }: ItemCardItemProp
       </div>
 
       {item.description ? (
-        <p className="line-clamp-2 text-xs text-muted-foreground">{stripMarkdown(item.description)}</p>
+        <p className="-mt-1.5 line-clamp-2 text-xs leading-4 text-muted-foreground">
+          {stripMarkdown(item.description)}
+        </p>
       ) : null}
 
       {visible.length > 0 ? (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1">
+        // One fixed label track (6rem) for every card, so values start at the
+        // same x in all of them; every row is at least 24px tall (chips are 20,
+        // avatars 24), so text rows and chip rows share one rhythm.
+        <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 border-t border-border/50 pt-2">
           {visible.map((field) => (
             <React.Fragment key={field.key}>
-              <dt className="max-w-28 truncate text-xs text-muted-foreground">{field.label}</dt>
-              <dd className="min-w-0">
+              <dt className="flex min-h-6 min-w-0 items-center text-xs text-muted-foreground">
+                <span className="truncate" title={field.label}>
+                  {field.label}
+                </span>
+              </dt>
+              <dd className="flex min-h-6 min-w-0 items-center py-0.5 text-xs font-medium text-foreground tabular-nums">
                 <ItemFieldValue field={field} folderId={item.folderId} item={item} />
               </dd>
             </React.Fragment>
           ))}
+          {hiddenCount > 0 ? (
+            <dd className="col-start-2 flex min-h-6 items-center text-[11px] text-muted-foreground">
+              {hiddenCount === 1 ? "+1 campo" : `+${hiddenCount} campos`}
+            </dd>
+          ) : null}
         </dl>
-      ) : null}
-
-      {hiddenCount > 0 ? (
-        <p className="text-xs text-muted-foreground">
-          {hiddenCount === 1 ? "+1 campo" : `+${hiddenCount} campos`}
-        </p>
       ) : null}
     </div>
   );
