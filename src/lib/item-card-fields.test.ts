@@ -96,9 +96,9 @@ describe("cardFields", () => {
 });
 
 describe("chunkIds", () => {
-  it("quebra 401 ids em 200, 200 e 1", () => {
-    const ids = Array.from({ length: 401 }, (_, i) => `i${i}`);
-    assert.deepEqual(chunkIds(ids).map((c) => c.length), [200, 200, 1]);
+  it("quebra 201 ids em 100, 100 e 1", () => {
+    const ids = Array.from({ length: 201 }, (_, i) => `i${i}`);
+    assert.deepEqual(chunkIds(ids).map((c) => c.length), [100, 100, 1]);
     assert.deepEqual(chunkIds([]), []);
   });
 });

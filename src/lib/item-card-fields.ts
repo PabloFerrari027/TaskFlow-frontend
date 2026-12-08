@@ -14,8 +14,8 @@ export interface CardField {
   value: unknown;
 }
 
-/** Pedaços de até `size` ids (o back-end aceita 200 por chamada). */
-export function chunkIds(ids: string[], size = 200): string[][] {
+/** Pedaços de até `size` ids (o back-end aceita 200 por chamada; 100 mantém a URL curta para proxies). */
+export function chunkIds(ids: string[], size = 100): string[][] {
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size));
   return chunks;
