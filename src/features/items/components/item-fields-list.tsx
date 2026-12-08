@@ -30,7 +30,7 @@ import { getErrorMessage } from "@/lib/errors";
 import type { Item } from "@/types/item";
 
 /** One "label → value" line of the properties list (Notion/Linear style). */
-function PropertyRow({
+export function PropertyRow({
   label,
   tag,
   actions,

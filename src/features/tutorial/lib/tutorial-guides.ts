@@ -685,7 +685,7 @@ export const TUTORIAL_GUIDES: TutorialGuide[] = [
         bullets: [
           "Título e descrição, editáveis no próprio lugar.",
           "Lista única de campos, na ordem definida na aba Campos da pasta (Etapa, Prazo, Responsável, Prioridade e os campos extras). Ao trocar, o valor é salvo na hora.",
-          "“Mais detalhes” (fechado até você abrir): coluna, dependências, aprovações, tempo e quem criou. Os campos ficam na lista acima, configurados na aba Campos.",
+          "Logo depois dos campos: coluna, quem criou, dependências, aprovações e tempo. Os campos ficam na lista acima, configurados na aba Campos.",
           "Subitens: use “Adicionar” para criar; clicar num subitem abre o painel dele.",
           "Anexos e comentários.",
           "“Histórico” (fechado até você abrir), sempre por último.",
