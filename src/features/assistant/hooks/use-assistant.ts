@@ -233,6 +233,7 @@ function applyConfirmedActionEffects(
       }
       // Cards/rows that show custom fields.
       queryClient.invalidateQueries({ queryKey: queryKeys.items.bySectionAll() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.items.folderFieldValuesAll() });
       return;
     }
     case "create_automation_rule":
