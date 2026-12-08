@@ -32,7 +32,7 @@ export function ItemCardItem({ item, onReorder, rows, values }: ItemCardItemProp
   const { openItem } = useItemPanel();
   const selection = useItemSelection();
   const isSelected = selection.isSelected(item.id);
-  const { dropEdge, handleDragOver, handleDragLeave, handleDrop } = useItemDropTarget(
+  const { dropEdge, dropAxis, handleDragOver, handleDragLeave, handleDrop } = useItemDropTarget(
     item,
     onReorder
   );
@@ -70,8 +70,12 @@ export function ItemCardItem({ item, onReorder, rows, values }: ItemCardItemProp
       className={cn(
         "group/card relative flex w-full min-w-0 cursor-grab flex-col gap-2.5 rounded-lg border border-border/60 bg-background p-3.5 text-left shadow-xs transition-colors hover:border-border hover:bg-muted/30 active:cursor-grabbing",
         isSelected && "border-primary bg-primary/5 hover:bg-primary/10",
-        dropEdge === "above" && "shadow-[inset_0_2px_0_0_var(--primary)]",
-        dropEdge === "below" && "shadow-[inset_0_-2px_0_0_var(--primary)]"
+        // Line on the side the item will land: top/bottom in a one-track list,
+        // left/right when cards sit side by side in the grid.
+        dropEdge === "above" && dropAxis === "y" && "shadow-[inset_0_2px_0_0_var(--primary)]",
+        dropEdge === "below" && dropAxis === "y" && "shadow-[inset_0_-2px_0_0_var(--primary)]",
+        dropEdge === "above" && dropAxis === "x" && "shadow-[inset_2px_0_0_0_var(--primary)]",
+        dropEdge === "below" && dropAxis === "x" && "shadow-[inset_-2px_0_0_0_var(--primary)]"
       )}
     >
       <Checkbox
