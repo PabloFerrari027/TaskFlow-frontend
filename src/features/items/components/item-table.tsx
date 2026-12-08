@@ -47,7 +47,10 @@ const CELL_TRIGGER_CLASS =
 // Fixed row height: every cell is 40px whatever it holds (chip, avatar, text).
 const CELL_CLASS = "h-10 border-r border-border/60 p-0.5! last:border-r-0";
 // Selection and title stay put while the board scrolls sideways; they need an
-// opaque background that follows the row's hover/selected tint.
+// opaque background that follows the row's hover/selected tint. In a
+// collapsed-border table a sticky cell's own border scrolls away with the
+// grid, so the last sticky column draws its right edge as an inset shadow.
+const STICKY_EDGE_CLASS = "shadow-[inset_-1px_0_0_var(--border)]";
 const STICKY_CELL_CLASS =
   "sticky z-10 bg-background group-hover/row:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted";
 
@@ -211,7 +214,7 @@ function ItemRow({
           onCheckedChange={() => selection.toggle(item)}
         />
       </TableCell>
-      <TableCell className={cn(CELL_CLASS, STICKY_CELL_CLASS, "left-10")}>
+      <TableCell className={cn(CELL_CLASS, STICKY_CELL_CLASS, STICKY_EDGE_CLASS, "left-10")}>
         <ItemTitleCell itemId={item.id} title={item.title} />
       </TableCell>
       {rows.map((row) => (
@@ -330,7 +333,12 @@ export function ItemTable({
     <div
       className={cn(
         "rounded-md border border-border/60 bg-background",
-        !scrollable && "**:data-[slot=table-container]:overflow-visible"
+        // Scrolling on its own (dedicated page), the table keeps focused
+        // editors clear of the sticky columns: scroll-pl-80 = 320px =
+        // STICKY_COLUMNS_WIDTH. On the board the board's scroller does it.
+        scrollable
+          ? "**:data-[slot=table-container]:scroll-pl-80"
+          : "**:data-[slot=table-container]:overflow-visible"
       )}
     >
       <Table className="table-fixed" style={{ minWidth }}>
@@ -349,7 +357,7 @@ export function ItemTable({
                 }
               />
             </TableHead>
-            <TableHead className={cn(HEAD_CLASS, "sticky left-10 z-10 w-auto")}>Item</TableHead>
+            <TableHead className={cn(HEAD_CLASS, "sticky left-10 z-10 w-auto", STICKY_EDGE_CLASS)}>Item</TableHead>
             {columns.map((row) => (
               <TableHead
                 key={row.key}

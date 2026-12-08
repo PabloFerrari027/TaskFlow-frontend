@@ -7,6 +7,12 @@ import type { Item } from "../types/item.ts";
 export const SELECT_COLUMN_WIDTH = 40;
 export const TITLE_COLUMN_MIN_WIDTH = 280;
 export const OPEN_COLUMN_WIDTH = 48;
+/**
+ * Largura das colunas fixas (seleção + título) quando a tabela rola: vai em
+ * `scroll-padding-left` do rolador, para um editor focado com Tab não ficar
+ * escondido embaixo delas.
+ */
+export const STICKY_COLUMNS_WIDTH = SELECT_COLUMN_WIDTH + TITLE_COLUMN_MIN_WIDTH;
 
 /**
  * Os campos comuns da pasta vêm logo depois do título (são o que a pasta
