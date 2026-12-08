@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { customFieldsService } from "@/features/custom-fields/api/custom-fields-service";
 import { queryKeys } from "@/lib/query-keys";
 import { hasRole, roleField, sortFields } from "@/lib/field-roles";
+import { chunkIds, indexFieldValues, type FieldValuesByItem } from "@/lib/item-card-fields";
 import { getErrorMessage } from "@/lib/errors";
 import { MAX_PAGE_SIZE } from "@/types/common";
 import { useCurrentWorkspace } from "@/features/workspaces/context/current-workspace-context";
@@ -42,6 +43,27 @@ export function useFolderFieldRoles(folderId: string) {
     hasRole: (role: FieldRole) => hasRole(fields, role),
     roleField: (role: FieldRole) => roleField(fields, role),
   };
+}
+
+// Valores dos campos comuns de vários itens da pasta, em pedaços de 200 ids.
+export function useFolderItemsFieldValuesQuery(folderId: string, itemIds: string[]) {
+  const chunks = useMemo(() => chunkIds([...itemIds].sort()), [itemIds]);
+  const results = useQueries({
+    queries: chunks.map((chunk) => ({
+      queryKey: queryKeys.items.folderFieldValues(folderId, chunk),
+      queryFn: () => customFieldsService.listFolderItemsValues(folderId, chunk),
+      enabled: Boolean(folderId) && chunk.length > 0,
+    })),
+  });
+  const datas = results.map((result) => result.data);
+  // `datas` muda de identidade a cada render; a chave abaixo muda só quando os dados mudam.
+  const dataKey = results.map((result) => result.dataUpdatedAt).join(",");
+  const byItem = useMemo<FieldValuesByItem>(
+    () => indexFieldValues(datas.flatMap((data) => data ?? [])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dataKey]
+  );
+  return { byItem, isError: results.some((result) => result.isError) };
 }
 
 export function useCreateCustomFieldMutation(folderId: string) {
@@ -343,6 +365,7 @@ export function useSetItemCustomFieldValueMutation(itemId: string) {
     }) => customFieldsService.setItemValue(itemId, definitionId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.items.customFieldValues(itemId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.items.folderFieldValuesAll() });
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });

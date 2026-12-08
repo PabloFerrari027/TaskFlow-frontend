@@ -128,6 +128,15 @@ export const customFieldsService = {
     return data;
   },
 
+  /** Valores dos campos comuns da pasta para até 200 itens (sem paginação). */
+  async listFolderItemsValues(folderId: string, itemIds: string[]) {
+    const { data } = await apiClient.get<{ data: ItemCustomFieldValue[] }>(
+      `/folders/${folderId}/custom-field-values`,
+      { params: { itemIds: itemIds.join(",") } }
+    );
+    return data.data;
+  },
+
   async setItemValue(
     itemId: string,
     definitionId: string,
