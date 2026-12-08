@@ -515,6 +515,8 @@ export function SectionColumn({
                 sectionId={section.id}
                 items={items}
                 canManage={canManage}
+                rows={rows}
+                values={fieldValues.byItem}
                 emptyMessage={emptyMessage}
                 // On the board the column is always wide enough for the table
                 // and the board scrolls; the dedicated page has no such guarantee.
