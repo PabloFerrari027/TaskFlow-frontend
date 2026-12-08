@@ -100,6 +100,7 @@ function AssigneeCell({ folderId, item }: { folderId: string; item: Item }) {
         folderId={folderId}
         value={item.assigneeId ?? undefined}
         hideEmptyLabel
+        ariaLabel="Responsável do item"
         triggerClassName={CELL_TRIGGER_CLASS}
         onChange={(next) => {
           if (next === (item.assigneeId ?? undefined)) return;
