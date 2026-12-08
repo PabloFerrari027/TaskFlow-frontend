@@ -1,38 +1,34 @@
 "use client";
 
-import { Clock, Diamond, Paperclip } from "lucide-react";
+import * as React from "react";
+import { Paperclip } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { MemberAvatar, MemberIdLabel } from "@/components/shared/member-avatar";
-import { ItemDueDateBadge, ItemPriorityBadge } from "@/components/shared/status-badge";
 import { ItemCardCover } from "@/features/items/components/item-cover";
+import { ItemFieldValue } from "@/features/items/components/item-field-value";
 import { useItemSelection } from "@/features/items/context/item-selection-context";
-import { ItemStatusSelect } from "@/features/items/components/item-status-select";
 import { useItemPanel } from "@/features/items/hooks/use-item-panel";
 import { useItemDropTarget } from "@/features/items/hooks/use-item-drop-target";
 import { setLiftedDragImage, ITEM_DRAG_MIME } from "@/lib/dnd";
 import { stripMarkdown } from "@/lib/markdown-format";
-import { formatDate, formatMinutes, formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { priorityLabel, roleLabel } from "@/lib/field-roles";
-import type { CustomFieldDefinition, FieldRole } from "@/types/custom-field";
+import type { FieldRow } from "@/lib/field-roles";
+import { cardFields } from "@/lib/item-card-fields";
 import type { Item } from "@/types/item";
 
 interface ItemCardItemProps {
   item: Item;
   onReorder: (payload: { itemId: string; fromSectionId: string; targetPosition: number }) => void;
-  // Folder's field presence, resolved once by the column (not per card).
-  hasRole: (role: FieldRole) => boolean;
-  priorityField?: CustomFieldDefinition;
-  milestoneField?: CustomFieldDefinition;
+  /** Campos da pasta, na ordem dela (resolvidos uma vez pela coluna). */
+  rows: FieldRow[];
+  /** Valores dos campos comuns deste item (definitionId → valor). */
+  values?: Map<string, unknown>;
 }
 
-export function ItemCardItem({ item, onReorder, hasRole, priorityField, milestoneField }: ItemCardItemProps) {
-  const showMilestone = hasRole("MILESTONE") && item.isMilestone;
-  const showPriority = hasRole("PRIORITY") && Boolean(item.priority);
-  const showStart = hasRole("START_DATE") && Boolean(item.startDate);
-  const showDue = hasRole("DUE_DATE") && Boolean(item.dueDate);
-  const showEstimate = hasRole("ESTIMATE") && Boolean(item.estimateMinutes);
-  const showAssignee = hasRole("ASSIGNEE");
+export function ItemCardItem({ item, onReorder, rows, values }: ItemCardItemProps) {
+  const { visible, hiddenCount } = React.useMemo(
+    () => cardFields(rows, item, values),
+    [rows, item, values]
+  );
   const { openItem } = useItemPanel();
   const selection = useItemSelection();
   const isSelected = selection.isSelected(item.id);
@@ -110,66 +106,27 @@ export function ItemCardItem({ item, onReorder, hasRole, priorityField, mileston
       </div>
 
       {item.description ? (
-        <p className="line-clamp-3 text-xs text-muted-foreground">{stripMarkdown(item.description)}</p>
+        <p className="line-clamp-2 text-xs text-muted-foreground">{stripMarkdown(item.description)}</p>
       ) : null}
 
-      {showPriority || showDue || showMilestone || showEstimate ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {showMilestone ? (
-            <span className="inline-flex items-center gap-1 text-xs text-primary">
-              <Diamond className="size-3" /> {roleLabel(milestoneField, "MILESTONE")}
-            </span>
-          ) : null}
-          {showPriority && item.priority ? (
-            <ItemPriorityBadge
-              priority={item.priority}
-              label={priorityLabel(priorityField, item.priority)}
-            />
-          ) : null}
-          {showStart && showDue && item.startDate ? (
-            <span className="text-xs text-muted-foreground">
-              {formatDate(item.startDate, "d MMM")} →
-            </span>
-          ) : null}
-          {showDue && item.dueDate ? (
-            <ItemDueDateBadge dueDate={item.dueDate} hasTime={item.dueDateHasTime} />
-          ) : null}
-          {showEstimate && item.estimateMinutes ? (
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="size-3" /> {formatMinutes(item.estimateMinutes)}
-            </span>
-          ) : null}
-        </div>
+      {visible.length > 0 ? (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1">
+          {visible.map((field) => (
+            <React.Fragment key={field.key}>
+              <dt className="max-w-28 truncate text-xs text-muted-foreground">{field.label}</dt>
+              <dd className="min-w-0">
+                <ItemFieldValue field={field} folderId={item.folderId} item={item} />
+              </dd>
+            </React.Fragment>
+          ))}
+        </dl>
       ) : null}
 
-      <div className="flex items-center justify-between gap-2">
-        {!showAssignee ? (
-          <span />
-        ) : (item.assigneeIds?.length ?? 0) > 1 ? (
-          <div className="flex items-center -space-x-1.5">
-            {item.assigneeIds.slice(0, 4).map((userId) => (
-              <MemberAvatar key={userId} userId={userId} className="ring-2 ring-card" />
-            ))}
-            {item.assigneeIds.length > 4 ? (
-              <span className="pl-2.5 text-xs text-muted-foreground">
-                +{item.assigneeIds.length - 4}
-              </span>
-            ) : null}
-          </div>
-        ) : item.assigneeId ? (
-          <div className="flex items-center gap-1.5">
-            <MemberAvatar userId={item.assigneeId} />
-            <MemberIdLabel userId={item.assigneeId} />
-          </div>
-        ) : (
-          <span className="text-xs text-muted-foreground">Sem responsável</span>
-        )}
-        {hasRole("STATUS") ? <ItemStatusSelect item={item} size="sm" /> : null}
-      </div>
-
-      <p className="text-[0.7rem] text-muted-foreground">
-        Atualizado {formatRelativeTime(item.updatedAt)}
-      </p>
+      {hiddenCount > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {hiddenCount === 1 ? "+1 campo" : `+${hiddenCount} campos`}
+        </p>
+      ) : null}
     </div>
   );
 }

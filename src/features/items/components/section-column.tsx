@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useFolderFieldRoles } from "@/features/custom-fields/hooks/use-custom-fields";
+import {
+  useFolderFieldRoles,
+  useFolderItemsFieldValuesQuery,
+} from "@/features/custom-fields/hooks/use-custom-fields";
+import { folderFieldRows } from "@/lib/field-roles";
 import { toast } from "sonner";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, GripVertical, ListChecks, Maximize2, Plus } from "lucide-react";
@@ -100,9 +104,8 @@ export function SectionColumn({
   const isNested = variant === "nested";
   const [page, setPage] = React.useState(1);
   const itemsQuery = useItemsBySectionQuery(section.id, page);
-  const { hasRole, roleField } = useFolderFieldRoles(folderId);
-  const priorityField = roleField("PRIORITY");
-  const milestoneField = roleField("MILESTONE");
+  const { fields } = useFolderFieldRoles(folderId);
+  const rows = React.useMemo(() => folderFieldRows(fields), [fields]);
   const deleteMutation = useDeleteSectionMutation(folderId);
   const moveMutation = useUpdateSectionMutation(folderId);
   const moveItemMutation = useMoveItemToSectionMutation();
@@ -132,6 +135,9 @@ export function SectionColumn({
 
   const loadedItems = React.useMemo(() => itemsQuery.data?.data ?? [], [itemsQuery.data]);
   const items = React.useMemo(() => applyItemFilters(loadedItems, filters), [loadedItems, filters]);
+  const itemIds = React.useMemo(() => items.map((item) => item.id), [items]);
+  // Uma busca por coluna com os valores dos campos comuns dos itens que ela mostra.
+  const fieldValues = useFolderItemsFieldValuesQuery(folderId, itemIds);
   const isFiltering = countActiveFilters(filters) > 0;
   const hiddenByFilters = loadedItems.length - items.length;
   const emptyMessage = isFiltering && loadedItems.length > 0
@@ -535,9 +541,8 @@ export function SectionColumn({
                   key={item.id}
                   item={item}
                   onReorder={handleReorder}
-                  hasRole={hasRole}
-                  priorityField={priorityField}
-                  milestoneField={milestoneField}
+                  rows={rows}
+                  values={fieldValues.byItem.get(item.id)}
                 />
               ))
             )}
