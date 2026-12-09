@@ -10,12 +10,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { shortenId } from "@/lib/format";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useAssignableMembers } from "@/features/items/hooks/use-assignable-members";
 import { OptionChip } from "@/features/custom-fields/components/option-chip";
 import { getOptionColor } from "@/features/custom-fields/lib/option-colors";
-import { toInputText } from "@/features/custom-fields/lib/custom-field-input-value";
+import { personLabel, toInputText } from "@/features/custom-fields/lib/custom-field-input-value";
 import type { CustomFieldDefinition, CustomFieldValue } from "@/types/custom-field";
 
 interface ItemCustomFieldValueInputProps {
@@ -34,7 +33,7 @@ export function ItemCustomFieldValueInput({
   isSaving,
 }: ItemCustomFieldValueInputProps) {
   const { userId: currentUserId } = useAuth();
-  const { userIds } = useAssignableMembers(folderId);
+  const { userIds, names } = useAssignableMembers(folderId);
   // Parent keys this component by item+definition, so a fresh mount (and
   // thus a fresh initializer) happens whenever the underlying value's
   // identity should change — no effect needed to resync `text`.
@@ -148,7 +147,7 @@ export function ItemCustomFieldValueInput({
                   onSave(next);
                 }}
               />
-              {userId === currentUserId ? "Você" : shortenId(userId)}
+              {personLabel(userId, currentUserId, names)}
             </label>
           ))}
         </div>
