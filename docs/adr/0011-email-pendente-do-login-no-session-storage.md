@@ -1,6 +1,6 @@
 # 0011. E-mail pendente do login no sessionStorage, fora da URL
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-09
 - **Módulo:** autenticacao
 - **PR:** fix/correcoes-qa-2026-12-08
