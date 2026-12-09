@@ -7,6 +7,7 @@ import { MarkdownContent } from "@/components/shared/markdown-content";
 import { MarkdownTextarea } from "@/components/shared/markdown-textarea";
 import { useAssignableMembers } from "@/features/items/hooks/use-assignable-members";
 import { useUpdateItemMutation } from "@/features/items/hooks/use-items";
+import { ITEM_DESCRIPTION_MAX_LENGTH, ITEM_TITLE_MAX_LENGTH } from "@/features/items/lib/item-limits";
 import { extractMentionedUserIds } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +76,7 @@ export function ItemTitleField({ itemId, title }: { itemId: string; title: strin
     <div className="relative flex-1">
       <Input
         aria-label="Título do item"
+        maxLength={ITEM_TITLE_MAX_LENGTH}
         value={value}
         disabled={isSaving}
         onChange={(e) => onChange(e.target.value)}
@@ -125,6 +127,7 @@ export function ItemTitleCell({ itemId, title }: { itemId: string; title: string
       <Input
         {...{ [TITLE_CELL_ATTR]: "" }}
         aria-label="Título do item"
+        maxLength={ITEM_TITLE_MAX_LENGTH}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={commit}
@@ -229,6 +232,7 @@ export function ItemDescriptionField({
         ref={textareaRef}
         folderId={folderId}
         aria-label="Descrição do item"
+        maxLength={ITEM_DESCRIPTION_MAX_LENGTH}
         placeholder="Adicionar descrição… use @ para mencionar e a barra para formatar"
         value={value}
         onChange={onChange}

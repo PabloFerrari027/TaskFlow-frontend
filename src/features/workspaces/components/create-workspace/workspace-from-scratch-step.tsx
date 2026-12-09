@@ -64,7 +64,7 @@ export function WorkspaceFromScratchStep({
               <FormItem>
                 <FormLabel>Nome do espaço</FormLabel>
                 <FormControl>
-                  <Input placeholder="Marketing Team" autoFocus disabled={busy} {...field} />
+                  <Input placeholder="Marketing Team" maxLength={100} autoFocus disabled={busy} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

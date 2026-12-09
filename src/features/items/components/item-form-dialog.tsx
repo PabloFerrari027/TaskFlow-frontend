@@ -35,6 +35,7 @@ import { useAssignableMembers } from "@/features/items/hooks/use-assignable-memb
 import { extractMentionedUserIds } from "@/lib/mentions";
 import { AssigneeSelect } from "@/features/items/components/assignee-select";
 import { SectionSelect } from "@/features/items/components/section-select";
+import { ITEM_DESCRIPTION_MAX_LENGTH, ITEM_TITLE_MAX_LENGTH } from "@/features/items/lib/item-limits";
 import {
   NO_PRIORITY_VALUE,
   itemFormSchema,
@@ -193,7 +194,12 @@ export function ItemFormDialog({
                 <FormItem>
                   <FormLabel>O que precisa ser feito?</FormLabel>
                   <FormControl>
-                    <Input placeholder="Ex.: Pagar a conta de luz" autoFocus {...field} />
+                    <Input
+                      placeholder="Ex.: Pagar a conta de luz"
+                      maxLength={ITEM_TITLE_MAX_LENGTH}
+                      autoFocus
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -210,6 +216,7 @@ export function ItemFormDialog({
                     <MarkdownTextarea
                       folderId={folderId}
                       rows={3}
+                      maxLength={ITEM_DESCRIPTION_MAX_LENGTH}
                       // Formatting buttons only while writing the details.
                       toolbarClassName="hidden group-focus-within/details:flex"
                       {...field}

@@ -181,7 +181,7 @@ export function WorkspaceFromBlueprintStep({
                   <FormItem>
                     <FormLabel>Nome do espaço</FormLabel>
                     <FormControl>
-                      <Input placeholder="Marketing Team" autoFocus disabled={isLocked} {...field} />
+                      <Input placeholder="Marketing Team" maxLength={100} autoFocus disabled={isLocked} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

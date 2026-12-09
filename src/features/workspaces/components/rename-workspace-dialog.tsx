@@ -65,7 +65,7 @@ export function RenameWorkspaceDialog({
                 <FormItem>
                   <FormLabel>Nome</FormLabel>
                   <FormControl>
-                    <Input autoFocus {...field} />
+                    <Input autoFocus maxLength={100} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
