@@ -18,7 +18,7 @@ export function savePendingLoginEmail(
   }
 }
 
-/** E-mail guardado, ou null (aba nova/limpa): quem chama manda de volta ao login. */
+/** E-mail guardado, ou null (aba nova/limpa, storage bloqueado): quem chama usa o texto genérico ("o seu e-mail"). */
 export function readPendingLoginEmail(store: Store | undefined = defaultStore()): string | null {
   try {
     return store?.getItem(PENDING_LOGIN_EMAIL_KEY) || null;
