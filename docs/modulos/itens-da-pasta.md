@@ -25,7 +25,7 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 - **Seleção e título fixos** (`sticky`) ao rolar na horizontal; a rolagem continua sendo a do quadro. A borda direita do título é uma sombra interna (a borda da célula some ao rolar numa tabela de bordas colapsadas). O rolador do quadro (no modo Linhas) e o da tabela na página da coluna têm `scroll-padding-left` de 320px (`STICKY_COLUMNS_WIDTH`): um editor focado com Tab que estava todo embaixo das colunas fixas rola para a vista.
 - **Altura de linha fixa** (40px) e **largura por tipo** (`columnWidth`: caixa/marco 112, pontos 128, número 136, data 144, prazo/início/estimativa 152, etapa/prioridade/seleção única/pessoas 160, responsável 184, texto/múltipla 224, demais 176).
 - **Números** (NUMBER, estimativa, pontos) à direita, com algarismos tabulares, cabeçalho incluído (`isNumericColumn`).
-- **Vazio é vazio:** sem "Sem responsável", "Sem prioridade" ou "dd/mm/aaaa" nas células (o seletor de responsável tem `aria-label` "Responsável do item", já que não mostra texto). A seta do seletor e o ícone de calendário aparecem ao passar o mouse na linha ou com foco (e sempre em telas de toque). O cabeçalho de uma coluna que **nenhum item mostrado preenche** fica apagado (70% de opacidade), com dica (`emptyColumnKeys`); enquanto o lote de valores não chegou ou falhou (`isLoaded` de `useFolderItemsFieldValuesQuery`), os campos comuns não contam como vazios, para o cabeçalho não piscar; a coluna continua lá, porque quem decide as colunas é a pasta.
+- **Vazio é vazio:** sem "Sem responsável", "Sem prioridade" ou "dd/mm/aaaa" nas células (o seletor de responsável tem `aria-label` "Responsável do item", já que não mostra texto). As opções do seletor usam `personLabel` com os nomes de `useAssignableMembers` ("Você", o nome ou o id abreviado), então um GUEST de pasta aparece pelo nome. A seta do seletor e o ícone de calendário aparecem ao passar o mouse na linha ou com foco (e sempre em telas de toque). O cabeçalho de uma coluna que **nenhum item mostrado preenche** fica apagado (70% de opacidade), com dica (`emptyColumnKeys`); enquanto o lote de valores não chegou ou falhou (`isLoaded` de `useFolderItemsFieldValuesQuery`), os campos comuns não contam como vazios, para o cabeçalho não piscar; a coluna continua lá, porque quem decide as colunas é a pasta.
 
 - Como toda pasta nasce com os 9 papéis ativos, são 9 ou mais colunas até a pessoa tirar campos na aba Campos.
 - **Editáveis no lugar só** STATUS, PRIORITY, ASSIGNEE e DUE_DATE (os editores de célula que já existiam). Os demais papéis e os campos comuns são só leitura; o botão de abrir leva ao item.
@@ -43,6 +43,10 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 
 - Campos **só deste item** (fase 4): aparecem apenas no item aberto, nunca no cartão nem nas Linhas.
 - Bastidores (coluna, quem criou, dependências, aprovações e tempo), em linha logo abaixo dos campos, sem dobra; só o "Histórico" fica dobrado.
+
+## Limites de tamanho
+
+Título até 500 caracteres e descrição até 50.000 (`features/items/lib/item-limits.ts`), os mesmos da API (`INVALID_ITEM_FIELD`). O formulário de item (`itemFormSchema`) apara o título e recusa vazio ou acima do limite; os campos de título e descrição do formulário e do painel têm `maxLength`; o título novo digitado na tabela é cortado em 500 antes de enviar.
 
 ## Limitações conhecidas
 

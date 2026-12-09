@@ -1,10 +1,21 @@
 import { z } from "zod";
+import { ITEM_DESCRIPTION_MAX_LENGTH, ITEM_TITLE_MAX_LENGTH } from "./lib/item-limits.ts";
 
 const NONE = "__none__";
 
 export const itemFormSchema = z.object({
-  title: z.string().min(1, "Informe um título."),
-  description: z.string().optional(),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Informe um título.")
+    .max(ITEM_TITLE_MAX_LENGTH, `O título pode ter no máximo ${ITEM_TITLE_MAX_LENGTH} caracteres.`),
+  description: z
+    .string()
+    .max(
+      ITEM_DESCRIPTION_MAX_LENGTH,
+      `A descrição pode ter no máximo ${ITEM_DESCRIPTION_MAX_LENGTH.toLocaleString("pt-BR")} caracteres.`
+    )
+    .optional(),
   assigneeId: z.string().optional(),
   sectionId: z.string().min(1, "Selecione uma coluna."),
   dueDate: z.string().optional(),

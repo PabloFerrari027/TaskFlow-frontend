@@ -10,18 +10,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { shortenId } from "@/lib/format";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useAssignableMembers } from "@/features/items/hooks/use-assignable-members";
 import { OptionChip } from "@/features/custom-fields/components/option-chip";
 import { getOptionColor } from "@/features/custom-fields/lib/option-colors";
+import {
+  numberBlurAction,
+  personLabel,
+  toInputText,
+} from "@/features/custom-fields/lib/custom-field-input-value";
 import type { CustomFieldDefinition, CustomFieldValue } from "@/types/custom-field";
 
 interface ItemCustomFieldValueInputProps {
   folderId: string;
   definition: CustomFieldDefinition;
   value: CustomFieldValue;
-  onSave: (value: CustomFieldValue) => void;
+  /** `onError` runs if the save fails, so the input can go back to the server value. */
+  onSave: (value: CustomFieldValue, options?: { onError?: () => void }) => void;
   isSaving: boolean;
 }
 
@@ -33,11 +38,17 @@ export function ItemCustomFieldValueInput({
   isSaving,
 }: ItemCustomFieldValueInputProps) {
   const { userId: currentUserId } = useAuth();
-  const { userIds } = useAssignableMembers(folderId);
+  const { userIds, names } = useAssignableMembers(folderId);
   // Parent keys this component by item+definition, so a fresh mount (and
   // thus a fresh initializer) happens whenever the underlying value's
   // identity should change — no effect needed to resync `text`.
-  const [text, setText] = React.useState(value != null ? String(value) : "");
+  const [text, setText] = React.useState(toInputText(definition.type, value));
+
+  const serverText = toInputText(definition.type, value);
+  // Clearing sends null; if the PATCH fails the server still holds `value`, so
+  // put the input back instead of leaving it empty and out of sync.
+  const save = (next: CustomFieldValue) =>
+    onSave(next, { onError: () => setText(serverText) });
 
   switch (definition.type) {
     case "TEXT":
@@ -47,7 +58,7 @@ export function ItemCustomFieldValueInput({
           disabled={isSaving}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => {
-            if (text !== (value ?? "")) onSave(text || null);
+            if (text !== serverText) save(text === "" ? null : text);
           }}
         />
       );
@@ -59,9 +70,14 @@ export function ItemCustomFieldValueInput({
           value={text}
           disabled={isSaving}
           onChange={(e) => setText(e.target.value)}
-          onBlur={() => {
-            const num = text === "" ? null : Number(text);
-            if (num !== value) onSave(num);
+          onBlur={(e) => {
+            const action = numberBlurAction(text, e.currentTarget.validity.badInput, value);
+            if (action.kind === "restore") {
+              // O texto inválido vive só no DOM (o estado já é ""): limpa os dois.
+              e.currentTarget.value = serverText;
+              setText(serverText);
+            }
+            else if (action.kind === "save") save(action.value);
           }}
         />
       );
@@ -74,7 +90,7 @@ export function ItemCustomFieldValueInput({
           disabled={isSaving}
           onChange={(e) => {
             setText(e.target.value);
-            onSave(e.target.value || null);
+            save(e.target.value || null);
           }}
         />
       );
@@ -147,7 +163,7 @@ export function ItemCustomFieldValueInput({
                   onSave(next);
                 }}
               />
-              {userId === currentUserId ? "Você" : shortenId(userId)}
+              {personLabel(userId, currentUserId, names)}
             </label>
           ))}
         </div>

@@ -19,6 +19,7 @@ import {
   type VerifyCodeFormValues,
 } from "@/features/auth/schemas";
 import { useVerifyTwoFactorMutation } from "@/features/auth/hooks/use-auth-mutations";
+import { clearPendingLoginEmail } from "@/features/auth/lib/pending-login";
 import { getErrorCode, getErrorMessage } from "@/lib/errors";
 import { getSafeRedirectPath } from "@/lib/safe-redirect";
 
@@ -37,12 +38,14 @@ export function VerifyForm({ challengeId }: { challengeId: string }) {
       { challengeId, code: values.code },
       {
         onSuccess: () => {
+          clearPendingLoginEmail();
           toast.success("Login realizado com sucesso.");
           router.push(getSafeRedirectPath(searchParams.get("next")));
         },
         onError: (error) => {
           const code = getErrorCode(error);
           if (code === "CHALLENGE_MAX_ATTEMPTS_EXCEEDED" || code === "CHALLENGE_EXPIRED") {
+            clearPendingLoginEmail();
             toast.error(getErrorMessage(error));
             router.push("/login");
             return;

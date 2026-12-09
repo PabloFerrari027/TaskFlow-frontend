@@ -18,6 +18,8 @@ um "✅ <rótulo>" na mensagem e no resumo da sessão.
 O cartão mostra sempre `humanDescription` **e todos** os `params`. É a mitigação de prompt injection que o
 `API.md` deixa a cargo do front: os params podem ficar mais legíveis, nunca escondidos.
 
+O backend só atende o assistente de quem é membro do espaço ou convidado de alguma pasta dele; para os demais responde `FORBIDDEN_ASSISTANT_WORKSPACE`, que o front mostra como "Você não tem acesso ao assistente deste espaço. Peça para ser adicionado como membro ou convidado de uma pasta." (`lib/errors.ts`).
+
 ## Rótulos (`lib/tool-labels.ts`)
 
 `TOOL_PAST_LABEL` dá o rótulo leigo no passado de cada tool ("Pasta arquivada", "Campo criado",

@@ -16,6 +16,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import type { CreationStepProps } from "@/features/creation/components/creation-step-props";
+import { WORKSPACE_NAME_MAX_LENGTH } from "@/features/workspaces/lib/workspace-limits";
 import { workspaceNameSchema, type WorkspaceNameFormValues } from "@/features/workspaces/schemas";
 import { useCreateWorkspaceMutation } from "@/features/workspaces/hooks/use-workspaces";
 import { useFinishWorkspaceCreation } from "@/features/workspaces/components/create-workspace/use-finish-workspace-creation";
@@ -64,7 +65,7 @@ export function WorkspaceFromScratchStep({
               <FormItem>
                 <FormLabel>Nome do espaço</FormLabel>
                 <FormControl>
-                  <Input placeholder="Marketing Team" autoFocus disabled={busy} {...field} />
+                  <Input placeholder="Marketing Team" maxLength={WORKSPACE_NAME_MAX_LENGTH} autoFocus disabled={busy} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

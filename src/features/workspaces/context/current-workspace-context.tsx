@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { useWorkspacesQuery } from "@/features/workspaces/hooks/use-workspaces";
+import { CURRENT_WORKSPACE_STORAGE_KEY } from "@/lib/current-workspace-storage";
 import type { Workspace } from "@/types/workspace";
 
-const STORAGE_KEY = "taskflow.currentWorkspaceId";
+const STORAGE_KEY = CURRENT_WORKSPACE_STORAGE_KEY;
 
 interface CurrentWorkspaceContextValue {
   workspaceId: string | null;
