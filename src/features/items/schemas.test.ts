@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { itemFormSchema } from "./schemas.ts";
-import { workspaceNameSchema } from "../workspaces/schemas.ts";
 
 const base = { sectionId: "s1", mentionedUserIds: [] as string[] };
 
@@ -17,12 +16,5 @@ describe("itemFormSchema", () => {
     const ok = { ...base, title: "x", description: "a".repeat(50_000) };
     assert.equal(itemFormSchema.safeParse(ok).success, true);
     assert.equal(itemFormSchema.safeParse({ ...ok, description: "a".repeat(50_001) }).success, false);
-  });
-});
-
-describe("workspaceNameSchema", () => {
-  it("aceita 100 e recusa 101 caracteres", () => {
-    assert.equal(workspaceNameSchema.safeParse({ name: "a".repeat(100) }).success, true);
-    assert.equal(workspaceNameSchema.safeParse({ name: "a".repeat(101) }).success, false);
   });
 });

@@ -38,6 +38,7 @@ import {
   useWorkspaceBlueprintsQuery,
 } from "@/features/workspace-blueprints/hooks/use-workspace-blueprints";
 import { getAudienceInfo } from "@/features/workspace-blueprints/lib/audiences";
+import { WORKSPACE_NAME_MAX_LENGTH } from "@/features/workspaces/lib/workspace-limits";
 import { workspaceNameSchema, type WorkspaceNameFormValues } from "@/features/workspaces/schemas";
 import { useCreateWorkspaceMutation } from "@/features/workspaces/hooks/use-workspaces";
 import { useFinishWorkspaceCreation } from "@/features/workspaces/components/create-workspace/use-finish-workspace-creation";
@@ -181,7 +182,7 @@ export function WorkspaceFromBlueprintStep({
                   <FormItem>
                     <FormLabel>Nome do espaço</FormLabel>
                     <FormControl>
-                      <Input placeholder="Marketing Team" maxLength={100} autoFocus disabled={isLocked} {...field} />
+                      <Input placeholder="Marketing Team" maxLength={WORKSPACE_NAME_MAX_LENGTH} autoFocus disabled={isLocked} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

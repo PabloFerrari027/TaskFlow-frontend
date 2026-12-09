@@ -20,6 +20,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { WORKSPACE_NAME_MAX_LENGTH } from "@/features/workspaces/lib/workspace-limits";
 import { workspaceNameSchema, type WorkspaceNameFormValues } from "@/features/workspaces/schemas";
 import { useRenameWorkspaceMutation } from "@/features/workspaces/hooks/use-workspaces";
 
@@ -65,7 +66,7 @@ export function RenameWorkspaceDialog({
                 <FormItem>
                   <FormLabel>Nome</FormLabel>
                   <FormControl>
-                    <Input autoFocus maxLength={100} {...field} />
+                    <Input autoFocus maxLength={WORKSPACE_NAME_MAX_LENGTH} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

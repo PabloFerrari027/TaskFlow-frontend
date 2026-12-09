@@ -1,5 +1,6 @@
 "use client";
 
+import { ITEM_TITLE_MAX_LENGTH } from "@/features/items/lib/item-limits";
 import * as React from "react";
 import { Loader2, PanelRightOpen, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -256,7 +257,7 @@ function QuickAddRow({
   const [title, setTitle] = React.useState("");
 
   function submit() {
-    const next = title.trim();
+    const next = title.trim().slice(0, ITEM_TITLE_MAX_LENGTH);
     if (!next || createMutation.isPending) return;
     createMutation.mutate({ title: next, sectionId }, { onSuccess: () => setTitle("") });
   }
@@ -268,6 +269,7 @@ function QuickAddRow({
           <Plus className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Título do novo item"
+            maxLength={ITEM_TITLE_MAX_LENGTH}
             placeholder="Novo item — digite o título e pressione Enter"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
