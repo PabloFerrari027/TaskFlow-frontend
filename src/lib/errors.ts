@@ -28,6 +28,11 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
     "Muitas solicitações de código. Aguarde alguns minutos e tente novamente.",
   WORKSPACE_NOT_FOUND: "Espaço não encontrado.",
   FORBIDDEN_WORKSPACE_ACTION: "Você não tem permissão para realizar esta ação.",
+  FORBIDDEN_ASSISTANT_WORKSPACE:
+    "Você não tem acesso ao assistente deste espaço. Peça para ser adicionado como membro ou convidado de uma pasta.",
+  INVALID_WORKSPACE_NAME: "O nome do espaço deve ter de 1 a 100 caracteres.",
+  INVALID_ITEM_FIELD:
+    "Confira o item: o título não pode ficar vazio nem passar de 500 caracteres, e a descrição aceita até 50.000.",
   MEMBER_ALREADY_EXISTS: "Este usuário já é membro.",
   MEMBER_NOT_FOUND: "Membro não encontrado.",
   LAST_OWNER_CANNOT_BE_REMOVED:
@@ -70,7 +75,8 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   MENTIONED_USER_NOT_FOLDER_MEMBER:
     "Alguém que você mencionou não tem acesso à pasta. Remova a menção ou convide a pessoa primeiro.",
   CUSTOM_FIELD_NOT_FOUND: "Campo customizado não encontrado.",
-  CUSTOM_FIELD_VALUE_INVALID: "Valor incompatível com o tipo deste campo.",
+  CUSTOM_FIELD_VALUE_INVALID:
+    "Valor inválido para este campo. Confira o tipo, o tamanho do texto (até 10.000 caracteres) e se o número é válido.",
   CUSTOM_FIELD_NAME_TAKEN: "Já existe um campo da pasta com esse nome. Renomeie antes.",
   CUSTOM_FIELD_PROMOTION_CONFLICT:
     "Há campos com o mesmo nome e tipo diferente em outros itens.",
