@@ -30,7 +30,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   FORBIDDEN_WORKSPACE_ACTION: "Você não tem permissão para realizar esta ação.",
   FORBIDDEN_ASSISTANT_WORKSPACE:
     "Você não tem acesso ao assistente deste espaço. Peça para ser adicionado como membro ou convidado de uma pasta.",
-  INVALID_WORKSPACE_NAME: "O nome do espaço deve ter de 1 a 100 caracteres.",
+  INVALID_WORKSPACE_NAME: "O nome do espaço deve ter de 2 a 100 caracteres.",
   INVALID_ITEM_FIELD:
     "Confira o item: o título não pode ficar vazio nem passar de 500 caracteres, e a descrição aceita até 50.000.",
   MEMBER_ALREADY_EXISTS: "Este usuário já é membro.",

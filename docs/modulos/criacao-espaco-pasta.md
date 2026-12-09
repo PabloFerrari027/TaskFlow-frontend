@@ -23,7 +23,7 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 
 ## Nome do espaço
 
-Os passos "do zero" e "modelo" do diálogo de espaço e o diálogo de renomear limitam o nome a 100 caracteres (`WORKSPACE_NAME_MAX_LENGTH`, `maxLength` no input e `workspaceNameSchema` com mínimo de 2). É o limite que o backend aplica (`INVALID_WORKSPACE_NAME`, mensagem "O nome do espaço deve ter de 1 a 100 caracteres.").
+Os passos "do zero" e "modelo" do diálogo de espaço e o diálogo de renomear limitam o nome a 100 caracteres (`WORKSPACE_NAME_MAX_LENGTH`, `maxLength` no input e `workspaceNameSchema` com mínimo de 2). É o limite que o backend aplica (`INVALID_WORKSPACE_NAME`, mensagem "O nome do espaço deve ter de 2 a 100 caracteres.").
 
 ## Arquivos
 
