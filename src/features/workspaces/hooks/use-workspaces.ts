@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { workspacesService } from "@/features/workspaces/api/workspaces-service";
+import { rememberCurrentWorkspaceId } from "@/lib/current-workspace-storage";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/errors";
 import { MAX_PAGE_SIZE, type PaginatedResult } from "@/types/common";
@@ -205,7 +206,9 @@ export function useAcceptWorkspaceInvitationMutation() {
 
   return useMutation({
     mutationFn: (token: string) => workspacesService.acceptInvitation(token),
-    onSuccess: () => {
+    onSuccess: (workspace) => {
+      // Entra no espaço aceito: o provider lê este valor ao montar o dashboard.
+      rememberCurrentWorkspaceId(workspace.id);
       queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all() });
     },
   });
