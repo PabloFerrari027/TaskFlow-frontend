@@ -1,5 +1,6 @@
 "use client";
 
+import { invitationRoleLabel } from "@/lib/role-labels";
 import Link from "next/link";
 import { CheckCircle2, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,7 @@ export function InvitationPreviewCard({
           </div>
           <div className="flex justify-between">
             <dt className="text-muted-foreground">Papel</dt>
-            <dd className="font-medium text-foreground">{role}</dd>
+            <dd className="font-medium text-foreground">{invitationRoleLabel(role)}</dd>
           </div>
           <div className="flex items-center justify-between">
             <dt className="text-muted-foreground">Status</dt>

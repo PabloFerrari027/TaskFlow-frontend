@@ -2,8 +2,9 @@ import { Flag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ITEM_PRIORITY_LABEL } from "@/lib/field-roles";
 import { formatDueDate } from "@/lib/format";
+import { FOLDER_ROLE_LABEL, WORKSPACE_ROLE_LABEL } from "@/lib/role-labels";
 import { cn } from "@/lib/utils";
-import type { FolderRole, FolderStatus } from "@/types/folder";
+import type { FolderStatus } from "@/types/folder";
 import type { ItemPriority, ItemStatus } from "@/types/item";
 import type { WorkspaceRole } from "@/types/workspace";
 import type { InvitationStatus } from "@/types/common";
@@ -83,12 +84,6 @@ export function ItemDueDateBadge({ dueDate, hasTime = false }: { dueDate: string
   );
 }
 
-export const WORKSPACE_ROLE_LABEL: Record<WorkspaceRole, string> = {
-  OWNER: "Proprietário",
-  ADMIN: "Administrador",
-  MEMBER: "Membro",
-  GUEST: "Convidado",
-};
 
 export function WorkspaceRoleBadge({ role }: { role: WorkspaceRole }) {
   return (
@@ -98,10 +93,7 @@ export function WorkspaceRoleBadge({ role }: { role: WorkspaceRole }) {
   );
 }
 
-export const FOLDER_ROLE_LABEL: Record<FolderRole, string> = {
-  MEMBER: "Membro",
-  GUEST: "Convidado",
-};
+export { FOLDER_ROLE_LABEL, WORKSPACE_ROLE_LABEL };
 
 const INVITATION_STATUS_LABEL: Record<InvitationStatus, string> = {
   PENDING: "Pendente",
