@@ -89,7 +89,8 @@ export type CustomFieldValue =
   | null;
 
 export interface ItemCustomFieldValue {
-  id: string;
+  /** `null` when clearing a value that was never stored (PATCH with `value: null`). */
+  id: string | null;
   itemId: string;
   fieldDefinitionId: string;
   value: CustomFieldValue;

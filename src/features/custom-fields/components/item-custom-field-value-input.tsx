@@ -21,7 +21,8 @@ interface ItemCustomFieldValueInputProps {
   folderId: string;
   definition: CustomFieldDefinition;
   value: CustomFieldValue;
-  onSave: (value: CustomFieldValue) => void;
+  /** `onError` runs if the save fails, so the input can go back to the server value. */
+  onSave: (value: CustomFieldValue, options?: { onError?: () => void }) => void;
   isSaving: boolean;
 }
 
@@ -39,6 +40,12 @@ export function ItemCustomFieldValueInput({
   // identity should change — no effect needed to resync `text`.
   const [text, setText] = React.useState(toInputText(definition.type, value));
 
+  const serverText = toInputText(definition.type, value);
+  // Clearing sends null; if the PATCH fails the server still holds `value`, so
+  // put the input back instead of leaving it empty and out of sync.
+  const save = (next: CustomFieldValue) =>
+    onSave(next, { onError: () => setText(serverText) });
+
   switch (definition.type) {
     case "TEXT":
       return (
@@ -47,7 +54,7 @@ export function ItemCustomFieldValueInput({
           disabled={isSaving}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => {
-            if (text !== (value ?? "")) onSave(text || null);
+            if (text !== serverText) save(text === "" ? null : text);
           }}
         />
       );
@@ -61,7 +68,7 @@ export function ItemCustomFieldValueInput({
           onChange={(e) => setText(e.target.value)}
           onBlur={() => {
             const num = text === "" ? null : Number(text);
-            if (num !== value) onSave(num);
+            if (num !== (value ?? null)) save(num);
           }}
         />
       );
@@ -74,7 +81,7 @@ export function ItemCustomFieldValueInput({
           disabled={isSaving}
           onChange={(e) => {
             setText(e.target.value);
-            onSave(e.target.value || null);
+            save(e.target.value || null);
           }}
         />
       );

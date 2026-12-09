@@ -154,8 +154,11 @@ export function ItemFieldsList({ folderId, item }: { folderId: string; item: Ite
             definition={definition}
             value={existing?.value ?? null}
             isSaving={setValueMutation.isPending}
-            onSave={(value) =>
-              setValueMutation.mutate({ definitionId: definition.id, payload: { value } })
+            onSave={(value, options) =>
+              setValueMutation.mutate(
+                { definitionId: definition.id, payload: { value } },
+                { onError: options?.onError }
+              )
             }
           />
         );

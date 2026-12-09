@@ -52,6 +52,14 @@ Arquivar um campo com papel exige confirmação do servidor (`{definitionId, con
 
 Arquivar/devolver invalida toda a raiz de itens (`queryKeys.items.root()`), para cards, detalhe, timeline, subitens e valores de campos refletirem a mudança.
 
+## Valor no item (ficha)
+
+`item-custom-field-value-input.tsx` edita o valor de cada campo no item aberto; a lógica pura fica em `lib/custom-field-input-value.ts` (com teste).
+
+- **Data:** a API devolve DATE como ISO completo; `toInputText` corta para `yyyy-MM-dd`, o único formato que o `<input type="date">` aceita (antes o campo aparecia vazio).
+- **Pessoas:** o rótulo vem de `personLabel`: "Você", o nome de `useAssignableMembers().names` ou, sem nome, o id abreviado.
+- **Limpar:** esvaziar texto, número ou data envia `PATCH /items/:id/custom-field-values/:definitionId` com `{ "value": null }`. A resposta tem `id: null` quando não havia valor guardado (`ItemCustomFieldValue.id` é `string | null`). Se o PATCH falhar, o campo volta ao valor do servidor (`onSave(value, { onError })`), em vez de ficar vazio e dessincronizado.
+
 ## Limitações conhecidas
 
 - Visibilidade em cartão e tabela = papel presente; não há flag por campo nesta fase.
