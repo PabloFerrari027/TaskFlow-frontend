@@ -44,6 +44,10 @@ Estado atual. A lista da pasta mostra os campos da pasta, em vez de campos fixos
 - Campos **só deste item** (fase 4): aparecem apenas no item aberto, nunca no cartão nem nas Linhas.
 - Bastidores (coluna, quem criou, dependências, aprovações e tempo), em linha logo abaixo dos campos, sem dobra; só o "Histórico" fica dobrado.
 
+## Limites de tamanho
+
+Título até 500 caracteres e descrição até 50.000 (`features/items/lib/item-limits.ts`), os mesmos da API (`INVALID_ITEM_FIELD`). O formulário de item (`itemFormSchema`) apara o título e recusa vazio ou acima do limite; os campos de título e descrição do formulário e do painel têm `maxLength`; o título novo digitado na tabela é cortado em 500 antes de enviar.
+
 ## Limitações conhecidas
 
 - `config.columns` das visões salvas continua **ignorado** (`src/features/items/lib/saved-view-mapping.ts` não aplica): a ordem e os campos da pasta mandam.

@@ -21,6 +21,10 @@ Os diálogos "Novo espaço" e "Nova pasta" (e "Nova subpasta em “{pai}”") ab
 - Nome preenchido pelo modelo: escolher um modelo preenche o nome se ele está vazio ou ainda é o último nome preenchido automaticamente (`shouldAutofillName`). Escolher A, "Trocar modelo" e escolher B deixa o nome de B; um nome editado pelo usuário é mantido.
 - Home sem espaço: ao lado de "Criar espaço" há o botão "Montar com a IA", que abre o diálogo direto no passo da IA.
 
+## Nome do espaço
+
+Os passos "do zero" e "modelo" do diálogo de espaço e o diálogo de renomear limitam o nome a 100 caracteres (`WORKSPACE_NAME_MAX_LENGTH`, `maxLength` no input e `workspaceNameSchema` com mínimo de 2). É o limite que o backend aplica (`INVALID_WORKSPACE_NAME`, mensagem "O nome do espaço deve ter de 1 a 100 caracteres.").
+
 ## Arquivos
 
 | Arquivo | Papel |

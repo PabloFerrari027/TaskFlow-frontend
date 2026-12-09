@@ -60,6 +60,8 @@ Arquivar/devolver invalida toda a raiz de itens (`queryKeys.items.root()`), para
 - **Pessoas:** o rótulo vem de `personLabel`: "Você", o nome de `useAssignableMembers().names` ou, sem nome, o id abreviado.
 - **Limpar:** esvaziar texto, número ou data envia `PATCH /items/:id/custom-field-values/:definitionId` com `{ "value": null }`. A resposta tem `id: null` quando não havia valor guardado (`ItemCustomFieldValue.id` é `string | null`). Se o PATCH falhar, o campo volta ao valor do servidor (`onSave(value, { onError })`), em vez de ficar vazio e dessincronizado.
 
+- **Valor recusado:** `CUSTOM_FIELD_VALUE_INVALID` mostra "Valor inválido para este campo. Confira o tipo, o tamanho do texto (até 10.000 caracteres) e se o número é válido." (`lib/errors.ts`).
+
 ## Limitações conhecidas
 
 - Visibilidade em cartão e tabela = papel presente; não há flag por campo nesta fase.
