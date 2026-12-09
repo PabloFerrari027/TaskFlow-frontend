@@ -6,21 +6,30 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { VerifyForm } from "@/features/auth/components/verify-form";
+import { readPendingLoginEmail } from "@/features/auth/lib/pending-login";
 import { RequireGuest } from "@/features/auth/components/require-guest";
 
 export function VerifyPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const challengeId = searchParams.get("challengeId");
-  const email = searchParams.get("email");
+  // O e-mail vem do sessionStorage (passo da senha), não da URL. Sem ele
+  // (aba nova, storage limpo) não há como reenviar o código: volta ao login.
+  const [email, setEmail] = React.useState<string | null | undefined>(undefined);
 
   React.useEffect(() => {
-    if (!challengeId) {
+    Promise.resolve().then(() => setEmail(readPendingLoginEmail()));
+  }, []);
+
+  const missing = !challengeId || email === null;
+
+  React.useEffect(() => {
+    if (missing) {
       router.replace("/login");
     }
-  }, [challengeId, router]);
+  }, [missing, router]);
 
-  if (!challengeId) return null;
+  if (!challengeId || !email) return null;
 
   return (
     <RequireGuest>

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { savePendingLoginEmail } from "@/features/auth/lib/pending-login";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -42,9 +43,9 @@ export function LoginForm() {
   function onSubmit(values: LoginFormValues) {
     loginMutation.mutate(values, {
       onSuccess: (data) => {
+        savePendingLoginEmail(values.email);
         const params = new URLSearchParams({
           challengeId: data.challengeId,
-          email: values.email,
           expiresIn: String(data.expiresInSeconds),
         });
         const next = searchParams.get("next");
