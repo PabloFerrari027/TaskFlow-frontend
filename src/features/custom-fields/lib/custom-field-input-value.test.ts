@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { personLabel, toInputText } from "./custom-field-input-value.ts";
+import { numberBlurAction, personLabel, toInputText } from "./custom-field-input-value.ts";
 
 describe("toInputText", () => {
   it("DATE ISO devolve só yyyy-MM-dd", () => {
@@ -37,5 +37,25 @@ describe("personLabel", () => {
 
   it("cai no id abreviado quando não há nome", () => {
     assert.equal(personLabel("abcdef12-0000-0000-0000-000000000000", "u-1", names), "abcdef12");
+  });
+});
+
+describe("numberBlurAction", () => {
+  it("entrada inválida do navegador (badInput) não salva: restaura o valor do servidor", () => {
+    assert.deepEqual(numberBlurAction("", true, 42), { kind: "restore" });
+  });
+
+  it("campo esvaziado de verdade limpa (null)", () => {
+    assert.deepEqual(numberBlurAction("", false, 42), { kind: "save", value: null });
+  });
+
+  it("número novo salva o número", () => {
+    assert.deepEqual(numberBlurAction("7.5", false, 42), { kind: "save", value: 7.5 });
+  });
+
+  it("mesmo valor ou vazio sobre vazio não faz nada", () => {
+    assert.deepEqual(numberBlurAction("42", false, 42), { kind: "none" });
+    assert.deepEqual(numberBlurAction("", false, null), { kind: "none" });
+    assert.deepEqual(numberBlurAction("", false, undefined), { kind: "none" });
   });
 });

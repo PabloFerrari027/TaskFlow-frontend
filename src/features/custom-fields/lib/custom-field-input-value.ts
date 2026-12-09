@@ -21,3 +21,25 @@ export function personLabel(
   if (userId === currentUserId) return "Você";
   return names.get(userId) ?? shortenId(userId);
 }
+
+export type NumberBlurAction =
+  | { kind: "none" }
+  | { kind: "restore" }
+  | { kind: "save"; value: number | null };
+
+/**
+ * O que fazer ao sair de um <input type="number">. Texto que o navegador não
+ * consegue ler (ex.: "1e", "--1") chega como "" com `validity.badInput`; isso
+ * não é "esvaziar o campo", então não salva (null apagaria o número) e o
+ * input volta ao valor do servidor.
+ */
+export function numberBlurAction(
+  text: string,
+  badInput: boolean,
+  value: CustomFieldValue | undefined
+): NumberBlurAction {
+  if (badInput) return { kind: "restore" };
+  const num = text === "" ? null : Number(text);
+  if (num === (value ?? null)) return { kind: "none" };
+  return { kind: "save", value: num };
+}

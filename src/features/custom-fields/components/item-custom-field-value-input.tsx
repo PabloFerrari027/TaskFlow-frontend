@@ -14,7 +14,11 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { useAssignableMembers } from "@/features/items/hooks/use-assignable-members";
 import { OptionChip } from "@/features/custom-fields/components/option-chip";
 import { getOptionColor } from "@/features/custom-fields/lib/option-colors";
-import { personLabel, toInputText } from "@/features/custom-fields/lib/custom-field-input-value";
+import {
+  numberBlurAction,
+  personLabel,
+  toInputText,
+} from "@/features/custom-fields/lib/custom-field-input-value";
 import type { CustomFieldDefinition, CustomFieldValue } from "@/types/custom-field";
 
 interface ItemCustomFieldValueInputProps {
@@ -66,9 +70,14 @@ export function ItemCustomFieldValueInput({
           value={text}
           disabled={isSaving}
           onChange={(e) => setText(e.target.value)}
-          onBlur={() => {
-            const num = text === "" ? null : Number(text);
-            if (num !== (value ?? null)) save(num);
+          onBlur={(e) => {
+            const action = numberBlurAction(text, e.currentTarget.validity.badInput, value);
+            if (action.kind === "restore") {
+              // O texto inválido vive só no DOM (o estado já é ""): limpa os dois.
+              e.currentTarget.value = serverText;
+              setText(serverText);
+            }
+            else if (action.kind === "save") save(action.value);
           }}
         />
       );

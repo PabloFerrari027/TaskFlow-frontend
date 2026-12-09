@@ -59,6 +59,7 @@ Arquivar/devolver invalida toda a raiz de itens (`queryKeys.items.root()`), para
 - **Data:** a API devolve DATE como ISO completo; `toInputText` corta para `yyyy-MM-dd`, o único formato que o `<input type="date">` aceita (antes o campo aparecia vazio).
 - **Pessoas:** o rótulo vem de `personLabel`: "Você", o nome de `useAssignableMembers().names` ou, sem nome, o id abreviado.
 - **Limpar:** esvaziar texto, número ou data envia `PATCH /items/:id/custom-field-values/:definitionId` com `{ "value": null }`. A resposta tem `id: null` quando não havia valor guardado (`ItemCustomFieldValue.id` é `string | null`). Se o PATCH falhar, o campo volta ao valor do servidor (`onSave(value, { onError })`), em vez de ficar vazio e dessincronizado.
+- **Número inválido:** texto que o navegador não lê (ex.: "1e") chega ao `<input type="number">` como `""` com `validity.badInput`. `numberBlurAction` trata isso como "não salvar": nada é enviado (um `null` apagaria o número guardado) e o input volta ao valor do servidor.
 
 - **Valor recusado:** `CUSTOM_FIELD_VALUE_INVALID` mostra "Valor inválido para este campo. Confira o tipo, o tamanho do texto (até 10.000 caracteres) e se o número é válido." (`lib/errors.ts`).
 
