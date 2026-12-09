@@ -7,8 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { shortenId } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { personLabel } from "@/features/custom-fields/lib/custom-field-input-value";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useAssignableMembers } from "@/features/items/hooks/use-assignable-members";
 import { UNASSIGNED_VALUE } from "@/features/items/schemas";
@@ -31,7 +31,7 @@ export function AssigneeSelect({
   ariaLabel?: string;
 }) {
   const { userId: currentUserId } = useAuth();
-  const { userIds } = useAssignableMembers(folderId);
+  const { userIds, names } = useAssignableMembers(folderId);
 
   return (
     <Select
@@ -45,7 +45,7 @@ export function AssigneeSelect({
         <SelectItem value={UNASSIGNED_VALUE}>Sem responsável</SelectItem>
         {userIds.map((userId) => (
           <SelectItem key={userId} value={userId}>
-            {userId === currentUserId ? "Você" : `Usuário ${shortenId(userId)}…`}
+            {personLabel(userId, currentUserId, names)}
           </SelectItem>
         ))}
       </SelectContent>
