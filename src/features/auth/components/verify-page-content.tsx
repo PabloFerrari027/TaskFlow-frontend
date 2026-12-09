@@ -13,23 +13,22 @@ export function VerifyPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const challengeId = searchParams.get("challengeId");
-  // O e-mail vem do sessionStorage (passo da senha), não da URL. Sem ele
-  // (aba nova, storage limpo) não há como reenviar o código: volta ao login.
-  const [email, setEmail] = React.useState<string | null | undefined>(undefined);
+  // O e-mail vem do sessionStorage (passo da senha), não da URL, e só serve
+  // para o texto: sem ele (aba nova, storage bloqueado) usa o texto genérico.
+  // O desafio é que importa: sem challengeId volta ao login.
+  const [email, setEmail] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     Promise.resolve().then(() => setEmail(readPendingLoginEmail()));
   }, []);
 
-  const missing = !challengeId || email === null;
-
   React.useEffect(() => {
-    if (missing) {
+    if (!challengeId) {
       router.replace("/login");
     }
-  }, [missing, router]);
+  }, [challengeId, router]);
 
-  if (!challengeId || !email) return null;
+  if (!challengeId) return null;
 
   return (
     <RequireGuest>

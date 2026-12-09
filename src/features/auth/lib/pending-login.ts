@@ -1,6 +1,6 @@
 export const PENDING_LOGIN_EMAIL_KEY = "taskflow.pendingLoginEmail";
 
-type Store = Pick<Storage, "getItem" | "setItem">;
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 function defaultStore(): Store | undefined {
   return typeof window === "undefined" ? undefined : window.sessionStorage;
@@ -24,5 +24,14 @@ export function readPendingLoginEmail(store: Store | undefined = defaultStore())
     return store?.getItem(PENDING_LOGIN_EMAIL_KEY) || null;
   } catch {
     return null;
+  }
+}
+
+/** Apaga o e-mail guardado (login concluído ou desafio encerrado). */
+export function clearPendingLoginEmail(store: Store | undefined = defaultStore()): void {
+  try {
+    store?.removeItem(PENDING_LOGIN_EMAIL_KEY);
+  } catch {
+    // ignore unavailable storage
   }
 }
